@@ -1,0 +1,523 @@
+# ADDITIONAL REQUIREMENTS – FULLY AUTONOMOUS 24/7 AI SYSTEM
+
+Extend the existing FinPulse AI Pro master project without removing any previously specified functionality.
+
+Transform the application into an autonomous, continuously learning, self-monitoring, self-correcting, free-first financial intelligence platform.
+
+## 30. Fully Autonomous Background Processing
+
+The application must continue operating even when:
+
+- The user closes the website.
+- The browser is closed.
+- The user logs out.
+- No user is currently accessing the website.
+- The frontend is disconnected.
+- The user's mobile device is switched off.
+- The backend process restarts.
+
+Background operations require an active server or continuously running local computer.
+
+Do not depend on frontend timers, browser sessions, or user activity for critical financial analysis.
+
+Create independent backend services:
+
+- Market Data Worker
+- News Collection Worker
+- AI Sentiment Worker
+- Stock Prediction Worker
+- Mutual Fund Analysis Worker
+- Continuous Learning Worker
+- Model Retraining Worker
+- Prediction Verification Worker
+- Risk Monitoring Worker
+- Notification Worker
+- Database Backup Worker
+- System Recovery Worker
+
+Use APScheduler, Celery, Redis, RQ, Python asyncio, and persistent job queues where appropriate.
+
+Provide a lightweight scheduler for local deployment and a scalable distributed worker architecture for production.
+
+## 31. Maximum Free AI Provider Integration
+
+Create a centralized AI Provider Management System.
+
+Support optional integrations with:
+
+- Google Gemini free-tier API
+- Groq free developer tier
+- OpenRouter free models
+- Hugging Face models and available free inference quotas
+- Ollama
+- llama.cpp
+- DeepSeek
+- Qwen
+- Llama
+- Mistral
+- Gemma
+- Phi
+- FinBERT
+- DistilBERT
+- RoBERTa
+- IndicBERT
+- Sentence Transformers
+- Chronos
+- TimesFM
+- PatchTST
+- XGBoost
+- LightGBM
+- CatBoost
+- Random Forest
+- River
+- Vowpal Wabbit
+- AutoGluon
+- FLAML
+- Optuna
+
+Verify actual model availability and license conditions during installation.
+
+Use free local models whenever they provide sufficient performance.
+
+Implement:
+
+- Automatic AI provider selection.
+- API quota monitoring.
+- Token usage monitoring.
+- Provider health checks.
+- Automatic fallback.
+- Response caching.
+- Batch inference.
+- Model quantization.
+- CPU-compatible inference.
+- Optional GPU acceleration.
+- Task-specific model routing.
+- Model performance comparison.
+
+If one AI provider becomes unavailable, automatically select another suitable configured provider.
+
+Never bypass provider rate limits, create unauthorized accounts, or automatically purchase paid API credits.
+
+If all suitable AI providers are unavailable, queue the task or suspend the affected analysis.
+
+## 32. Permanent AI Knowledge and Memory System
+
+Build a persistent financial knowledge base using:
+
+- FAISS
+- ChromaDB
+- Qdrant local mode
+- Sentence Transformers
+- SQLite
+- PostgreSQL
+- DuckDB
+- Apache Parquet
+
+Store:
+
+- Historical financial news.
+- Company announcements.
+- Historical market prices.
+- Financial events.
+- Previous predictions.
+- Actual prediction outcomes.
+- Model failure analysis.
+- Verified financial facts.
+- Market regime history.
+- Company financial reports.
+- Mutual fund historical data.
+- Model evaluation results.
+
+Use Retrieval-Augmented Generation to retrieve relevant historical information before generating financial explanations.
+
+Implement semantic search, document versioning, data retention policies, and source tracking.
+
+Distinguish knowledge-base updates from actual machine learning model training.
+
+Do not claim that storing information automatically improves model weights or prediction accuracy.
+
+## 33. Advanced Autonomous Continuous Learning
+
+Implement a permanent learning cycle:
+
+Collect → Validate → Analyse → Predict → Verify → Learn → Retrain → Evaluate → Deploy → Monitor → Repeat.
+
+Use:
+
+- River incremental learning
+- Vowpal Wabbit
+- Scikit-learn partial_fit for compatible models
+- XGBoost scheduled retraining
+- LightGBM scheduled retraining
+- Optuna
+- FLAML
+- AutoGluon
+- MLflow
+- DVC
+- Evidently AI
+- ADWIN
+- Page-Hinkley drift detection
+
+Automatically learn from newly verified market outcomes.
+
+For every incorrect prediction:
+
+1. Preserve the original prediction.
+2. Collect the actual market outcome.
+3. Analyse potential causes.
+4. Identify missing or weak features.
+5. Detect model calibration problems.
+6. Add the verified outcome to the training dataset.
+7. Update compatible incremental models.
+8. Train experimental challenger models.
+9. Compare their performance against the production model.
+10. Deploy only independently validated improvements.
+
+Never modify historical predictions after the outcome is known.
+
+Never train on AI-generated predictions as if they were verified market outcomes.
+
+Prevent catastrophic forgetting by retaining representative historical data.
+
+Use rolling training windows, expanding training windows, replay datasets, and market regime-specific evaluation.
+
+Continuous learning must not automatically overwrite a reliable production model.
+
+## 34. Autonomous AI Research and Optimization Agent
+
+Create an AI research agent responsible for evaluating:
+
+- New financial indicators.
+- Alternative machine learning models.
+- Feature importance.
+- Historical news impact.
+- Market regime changes.
+- Model weaknesses.
+- Prediction calibration.
+- Model inference speed.
+- Memory consumption.
+- Computational efficiency.
+
+Use controlled automated experiments to improve prediction performance.
+
+Implement feature selection, hyperparameter optimization, model comparison, and ensemble optimization.
+
+Use Optuna, FLAML, AutoGluon, SHAP, and MLflow.
+
+New experiments must run in an isolated research environment.
+
+Do not allow AI agents to modify production source code, security settings, financial compliance controls, or prediction thresholds without authorized review.
+
+## 35. Autonomous Ultra-High Confidence Prediction System
+
+Create a dedicated stock scanner targeting statistically supported estimated probabilities of 99% or higher.
+
+The scanner must automatically evaluate eligible NSE and BSE stocks.
+
+Before displaying a high-confidence prediction, verify:
+
+- Data freshness.
+- Financial news reliability.
+- Market liquidity.
+- Company fundamentals.
+- Technical indicators.
+- Historical model performance.
+- Probability calibration.
+- Market regime.
+- Volatility.
+- Transaction costs.
+- Independent test results.
+- Statistical confidence intervals.
+- Effective sample size.
+- Model drift.
+- Contradictory evidence.
+
+Require sufficiently strong out-of-sample evidence, including a predefined one-sided statistical lower confidence bound supporting the claimed precision.
+
+Account for correlated predictions and multiple stock-selection tests.
+
+Never treat AI model agreement as proof of 99% accuracy.
+
+Never fabricate or round up confidence scores.
+
+Never guarantee 100% stock movement.
+
+If no stock qualifies, display:
+
+**NO VALIDATED HIGH-CONFIDENCE OPPORTUNITY FOUND**
+
+The system must prefer abstaining over issuing unreliable predictions.
+
+## 36. Automatic Background Scheduling
+
+Use Asia/Kolkata as the default financial market timezone.
+
+Implement exchange holiday and trading session calendars.
+
+Create configurable background schedules:
+
+- System heartbeat: every 60 seconds.
+- Indian financial news: every 5 minutes.
+- Global financial news: every 10 minutes.
+- Market data: according to provider availability and quotas.
+- News sentiment analysis: event-driven.
+- Stock scanning: every 15 minutes during market hours, where data permits.
+- Mutual fund NAV updates: after daily publication.
+- Prediction verification: after the defined prediction horizon.
+- Incremental learning: after verified outcomes.
+- Model drift detection: daily and event-driven.
+- Batch model retraining: weekly.
+- Comprehensive model evaluation: monthly.
+- Database backups: daily.
+- Daily financial intelligence report: before market opening.
+
+Implement:
+
+- Persistent job state.
+- Job locking.
+- Task deduplication.
+- Retry with exponential backoff.
+- Failed-job queues.
+- Task checkpoints.
+- Restart recovery.
+- Graceful shutdown.
+- Missed-job recovery.
+- Configurable CPU and memory limits.
+
+## 37. Self-Healing Infrastructure
+
+Create an automatic infrastructure recovery system.
+
+Detect:
+
+- Backend crashes.
+- Database connection failures.
+- AI API failures.
+- Network interruptions.
+- Worker failures.
+- Missing market data.
+- Stale predictions.
+- Model loading failures.
+- Memory exhaustion.
+- Scheduled job failures.
+
+Implement automatic recovery where safe.
+
+Use Docker restart policies, Linux systemd services, Windows Task Scheduler, health checks, persistent logs, and database recovery mechanisms.
+
+After restarting, resume unfinished jobs from saved checkpoints without generating duplicate predictions.
+
+Display accurate system status and downtime.
+
+Never claim the system is operational when its background workers are offline.
+
+## 38. Free-First Always-On Deployment
+
+Provide three deployment architectures.
+
+### Mode A: Local Autonomous Mode
+
+Run the complete system on a Windows or Linux computer.
+
+Use:
+
+- Python
+- FastAPI
+- APScheduler
+- SQLite
+- DuckDB
+- Ollama
+- Local AI models
+- Windows Task Scheduler or Linux systemd
+
+Configure automatic startup after system reboot.
+
+The application must continue processing when the browser is closed, provided the computer remains powered on and connected to the internet.
+
+### Mode B: Free-Tier Hybrid Cloud Mode
+
+Use:
+
+- Vercel for frontend.
+- Suitable available free-tier backend hosting.
+- MongoDB Atlas or another permitted free database.
+- GitHub Actions for limited scheduled batch tasks.
+- Free-tier AI APIs.
+- Local computer for computationally intensive model training.
+
+Respect hosting provider policies, execution limits, and scheduling restrictions.
+
+Do not use artificial keep-alive traffic to bypass hosting restrictions.
+
+### Mode C: Dedicated Always-On Server
+
+Support:
+
+- Eligible free cloud compute instances where available.
+- Oracle Cloud Always Free resources where available.
+- Self-hosted Linux servers.
+- Docker Compose.
+- Persistent background workers.
+- Local or remote AI inference.
+- Persistent database storage.
+
+Clearly document that uninterrupted cloud operation may require paid infrastructure.
+
+Never enable paid infrastructure without explicit approval.
+
+## 39. Autonomous System Control Dashboard
+
+Create a dedicated page named Autonomous AI Control Center.
+
+Display:
+
+- System online or offline status.
+- Background worker status.
+- Continuous learning status.
+- Current AI models.
+- Available AI providers.
+- Remaining free API quotas.
+- Last news collection time.
+- Last market data update.
+- Last prediction time.
+- Next scheduled prediction.
+- Last model training time.
+- Next scheduled training.
+- Number of verified predictions.
+- Actual historical prediction accuracy.
+- Ultra-high-confidence precision.
+- Failed tasks.
+- Recovered tasks.
+- Database health.
+- CPU usage.
+- RAM usage.
+- Storage usage.
+- System uptime.
+- Model drift status.
+
+Provide administrator controls:
+
+- Start background system.
+- Pause background system.
+- Resume background system.
+- Trigger news collection.
+- Trigger stock scanning.
+- Trigger model evaluation.
+- Trigger model retraining.
+- Enable or disable AI providers.
+- View system logs.
+- Restore validated model.
+- Emergency prediction suspension.
+
+Every control must have real backend functionality.
+
+## 40. Automatic Daily Financial Intelligence Report
+
+Generate daily reports containing:
+
+- Indian market overview.
+- International market overview.
+- Important financial news.
+- Affected stocks and sectors.
+- Market sentiment.
+- Market risk assessment.
+- Validated high-confidence research signals, if any.
+- Mutual fund performance.
+- Previous prediction results.
+- AI accuracy statistics.
+- Model learning progress.
+- System health.
+
+Support:
+
+- PDF reports.
+- Excel reports.
+- In-app reports.
+- Telegram notifications.
+- Optional email delivery.
+
+Clearly label delayed data, unavailable information, and experimental predictions.
+
+## 41. Required Background Service APIs
+
+Implement authenticated endpoints:
+
+- GET /api/system/status
+- GET /api/system/health
+- GET /api/workers/status
+- GET /api/jobs/history
+- GET /api/jobs/scheduled
+- GET /api/ai/providers
+- GET /api/ai/usage
+- GET /api/models/performance
+- GET /api/models/drift
+- GET /api/learning/status
+- GET /api/predictions/verified
+- GET /api/predictions/high-confidence
+- POST /api/admin/workers/start
+- POST /api/admin/workers/pause
+- POST /api/admin/workers/resume
+- POST /api/admin/models/retrain
+- POST /api/admin/models/evaluate
+- POST /api/admin/models/rollback
+- POST /api/admin/scanner/run
+
+Implement role-based permissions, audit logs, validation, and rate limiting.
+
+## 42. Autonomous System Acceptance Tests
+
+The project must pass these tests:
+
+1. Background jobs continue after closing the browser.
+2. Background jobs continue without logged-in users.
+3. Verified outcomes automatically enter the learning pipeline.
+4. Predictions are automatically verified after expiry.
+5. Incorrect predictions remain permanently recorded.
+6. Failed workers recover safely.
+7. Restarted services resume unfinished tasks.
+8. Exhausted API quotas trigger permitted fallback providers.
+9. Stale data prevents new predictions.
+10. Unvalidated models cannot enter production.
+11. Duplicate scheduled jobs are prevented.
+12. Poor model performance triggers suspension or rollback.
+13. High-confidence scanner rejects unsupported 99% predictions.
+14. Accuracy dashboard displays actual measured results.
+15. No mandatory paid AI subscription is required for local operation.
+16. Public financial recommendations remain restricted until applicable regulatory requirements are fulfilled.
+
+## 43. Final Implementation Instructions
+
+Preserve all 29 sections of the original FinPulse AI Pro master prompt.
+
+Add these autonomous background capabilities as mandatory architectural requirements.
+
+Build actual working backend services, not simulated background activity.
+
+Provide:
+
+- worker.py
+- scheduler.py
+- continuous_learning.py
+- model_registry.py
+- model_retraining.py
+- prediction_verifier.py
+- provider_router.py
+- drift_detector.py
+- news_worker.py
+- market_worker.py
+- recovery_manager.py
+- start_all.ps1
+- stop_all.ps1
+- install_autostart.ps1
+- docker-compose.yml
+- .env.example
+- Complete setup documentation
+- Automated background service tests
+
+Use lightweight defaults and modular advanced integrations.
+
+Begin with a functional CPU-compatible implementation and progressively integrate additional free AI tools.
+
+The final website must operate as an autonomous financial research platform that continuously collects information, generates validated predictions, verifies actual outcomes, learns from new data, and improves its models through controlled independent evaluation.
+
+Never guarantee financial returns or 99–100% prediction accuracy. Never sacrifice statistical reliability merely to produce more predictions.

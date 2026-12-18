@@ -1,0 +1,28 @@
+name: FinPulse daily learning
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 10 * * 1-5'
+permissions:
+  contents: read
+concurrency:
+  group: finpulse-daily
+  cancel-in-progress: false
+jobs:
+  learn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r backend/requirements.txt
+      - run: python backend/cloud.py
+        env:
+          HF_DATASET: ${{ secrets.HF_DATASET }}
+          FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
+          AUTO_LEARNING: 'true'
+          OPENBLAS_NUM_THREADS: '1'

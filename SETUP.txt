@@ -1,0 +1,21 @@
+FinPulse free scheduled edition | private personal use
+Extract into a new folder. Do not merge into your local project or upload secrets, your existing database or .env. This edition starts fresh.
+
+1. Sign up at https://huggingface.co/join and verify email. Create a private dataset at https://huggingface.co/new-dataset named finpulse-state. Leave it empty. Copy the complete owner/finpulse-state ID.
+2. At https://huggingface.co/settings/tokens create two fine-grained tokens. Restrict both to your private dataset only. The GitHub Actions token needs read and write on the dataset. The Space token only needs read. Save each privately. Never send tokens in chat.
+3. Create a new empty PRIVATE GitHub repo at https://github.com/new named finpulse-scheduled (no default README). In Settings > Secrets and variables > Actions set two repository secrets:
+HF_DATASET = owner/finpulse-state
+HF_WRITE_TOKEN = dataset read/write token
+Open PowerShell in the extracted folder with .github, backend and frontend. Replace YOUR_USERNAME below.
+git init
+git add .
+git status
+git commit -m "FinPulse scheduled learning"
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/finpulse-scheduled.git
+git push -u origin main
+If prompted sign in to GitHub in the browser. Check that .github/workflows/learning.yml was included.
+4. Open GitHub Actions > FinPulse daily learning > Run workflow on a weekday after 16:00 and before midnight IST. Confirm ledger.db.gz is created inside the private dataset. Scheduled runs target 16:17 IST Mon-Fri. A holiday or unavailable market data may show a failed run after saving an empty forecast batch. Check logs. Each run has a 25 minute timeout. Stop the workflow if your account usage approaches quota. The workflow does not run continuously.
+5. At https://huggingface.co/new-space choose Docker (Blank), CPU Basic free and PRIVATE visibility. Do not make it public. In Space Settings add variable HF_DATASET = owner/finpulse-state and secret FP_TOKEN = dataset read-only token. In Files upload Dockerfile, README.md, backend and frontend folders from this archive keeping directory structure. Replace default README.md. No need to upload .github to the Space. Wait for build and open App.
+6. Check System > Last batch and Learning lab. An awake Space checks the dataset every five minutes. Refresh reads the latest loaded data. A sleeping Space checks on startup. The daily job runs independently of the Space. Dashboard-only changes such as fund loads may disappear on resync. Private datasets retain versions; monitor storage. External free providers may throttle or block cloud IPs. No paid data or hosted AI is configured.
+7. The batch tries up to 60 companies per weekday, rotating through the catalogue, and checks up to 120 pending outcomes. The price baseline is used first. Adaptive training needs 60 eligible verified examples across 3 sessions and all classes. Minimum 100 paired shadow outcomes across 10 sessions plus quality criteria for activation. No accuracy guarantee. Historical price dashboard tracks the default 5 companies separately. This edition has no continuous intraday scanner or weekly optimization worker. Computation can be delayed or skipped and the data may be stale. If a batch times out, reduce the two range(2) loops in backend/cloud.py to range(1) in GitHub.

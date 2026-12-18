@@ -1,0 +1,1173 @@
+# FINPULSE AI PRO – AUTONOMOUS SELF-LEARNING FINANCIAL INTELLIGENCE SYSTEM
+
+Act as a team of senior Artificial Intelligence Engineers, Machine Learning Engineers, Quantitative Researchers, Data Scientists, Full Stack Developers, Financial Data Analysts, MLOps Engineers, Cybersecurity Engineers, and UI/UX Designers.
+
+Build a complete, advanced, production-oriented, autonomous, continuously learning AI-powered financial intelligence website named:
+
+**FinPulse AI Pro**
+
+**Tagline: Learn Continuously. Analyse Everything. Predict Responsibly.**
+
+## 1. Primary Objective
+
+Develop an intelligent financial research platform that continuously monitors Indian and international financial markets, financial news, company announcements, government policies, historical market data, economic indicators, technical indicators, and company fundamentals.
+
+The system must:
+
+- Identify stocks with statistically supported high probabilities of positive returns.
+- Identify potentially risky stocks.
+- Analyse and compare mutual funds.
+- Predict potential stock price movements.
+- Continuously learn from new market data.
+- Automatically verify previous predictions.
+- Learn from incorrect predictions.
+- Detect changing market conditions.
+- Automatically improve and validate AI models.
+- Provide transparent, evidence-based financial research.
+- Monitor available financial news 24/7 when infrastructure permits.
+- Prioritize prediction quality over prediction quantity.
+
+The research target is to identify rare opportunities with estimated upward probabilities between 99% and 100%.
+
+However, never guarantee 99–100% accuracy, fabricate probabilities, or claim guaranteed profit.
+
+If sufficient statistical evidence does not exist, the system must abstain from making an ultra-high-confidence prediction.
+
+## 2. Maximum Free and Open-Source AI Integration
+
+Use the maximum number of genuinely useful publicly available AI models, free-tier AI APIs, and open-source frameworks.
+
+Verify current availability, licenses, quotas, hardware requirements, and commercial usage restrictions before integration.
+
+### Large Language Models
+
+Integrate optional adapters for:
+
+- Google Gemini free-tier API
+- Groq free developer tier
+- Hugging Face models
+- DeepSeek-R1 distilled models
+- DeepSeek models
+- Qwen
+- Llama
+- Mistral
+- Gemma
+- Phi
+- Ollama
+- llama.cpp
+- OpenRouter free models, where available
+
+Implement an intelligent AI provider router.
+
+The router should select models based on:
+
+- Task suitability
+- Model availability
+- Historical evaluation performance
+- Response latency
+- API quota
+- Hardware availability
+- Financial reasoning quality
+
+Implement automatic fallback to available local models when external APIs fail.
+
+Never automatically activate paid services.
+
+### Financial NLP Models
+
+Use:
+
+- FinBERT
+- BERT
+- RoBERTa
+- DistilBERT
+- XLM-RoBERTa
+- Sentence Transformers
+- spaCy
+- NLTK
+- IndicBERT
+- Multilingual embedding models
+
+Use these models for financial sentiment analysis, Hindi and English news processing, entity recognition, document classification, duplicate news detection, and financial event extraction.
+
+### Machine Learning Models
+
+Implement and evaluate:
+
+- XGBoost
+- LightGBM
+- CatBoost
+- Random Forest
+- Extra Trees
+- Gradient Boosting
+- Logistic Regression
+- Support Vector Machines
+- K-Nearest Neighbors
+- HistGradientBoosting
+- Elastic Net
+
+### Deep Learning and Time-Series Models
+
+Provide optional integrations for:
+
+- LSTM
+- Bi-LSTM
+- GRU
+- CNN-LSTM
+- Temporal Convolutional Networks
+- Temporal Fusion Transformer
+- PatchTST
+- N-BEATS
+- N-HiTS
+- Chronos
+- TimesFM
+- TimeGPT alternatives with locally available models
+- ARIMA
+- SARIMA
+- Prophet
+- GARCH
+- Darts
+- NeuralForecast
+- GluonTS
+
+### Continuous Learning and Optimization
+
+Use:
+
+- River for incremental machine learning
+- Scikit-multiflow alternatives
+- Optuna
+- FLAML
+- AutoGluon
+- Ray Tune where hardware permits
+- MLflow
+- DVC
+- Evidently AI
+- ADWIN drift detection
+- Page-Hinkley drift detection
+- SHAP
+- LIME
+- MAPIE
+- Scikit-learn probability calibration
+
+### AI Agents and RAG
+
+Use:
+
+- LangChain
+- LangGraph
+- CrewAI as an optional alternative
+- LlamaIndex
+- FAISS
+- ChromaDB
+- Qdrant local mode
+- Sentence Transformers
+
+Do not integrate unnecessary models simply to increase the number of AI tools.
+
+Use modular adapters and benchmark every model. Activate additional models only when they improve independent validation results.
+
+## 3. Autonomous Multi-Agent AI Architecture
+
+Create specialized AI agents:
+
+1. Market Data Collection Agent
+2. Financial News Intelligence Agent
+3. Global News Monitoring Agent
+4. Financial Sentiment Analysis Agent
+5. Technical Analysis Agent
+6. Fundamental Analysis Agent
+7. Government Policy Analysis Agent
+8. Global Economic Analysis Agent
+9. Social Sentiment Analysis Agent
+10. Stock Prediction Agent
+11. Mutual Fund Research Agent
+12. Market Regime Detection Agent
+13. Risk Management Agent
+14. Anomaly Detection Agent
+15. News Fact-Checking Agent
+16. Prediction Verification Agent
+17. Continuous Learning Agent
+18. Model Optimization Agent
+19. Portfolio Analysis Agent
+20. Final Prediction Validation Agent
+
+Each agent must provide structured output, supporting evidence, source references, data timestamps, uncertainty, and model version information.
+
+The final decision engine must use statistically validated quantitative outputs rather than LLM-generated opinions.
+
+## 4. Free Financial Data Collection System
+
+Integrate permitted free and public financial data sources:
+
+- Yahoo Finance through yfinance for permitted research
+- NSE official historical reports
+- BSE official announcements
+- AMFI
+- MFAPI.in
+- Alpha Vantage free tier
+- Finnhub free tier
+- GDELT Project
+- Google News RSS where permitted
+- NewsAPI free developer tier
+- Financial news RSS feeds
+- RBI official releases
+- SEBI announcements
+- Press Information Bureau
+- FRED
+- World Bank Open Data
+- IMF public datasets
+- Government open data portals
+- Company annual reports
+- Quarterly financial reports
+- Corporate action reports
+- Official exchange announcements
+
+Collect available data regarding:
+
+- NSE and BSE stocks
+- NIFTY 50
+- NIFTY 100
+- NIFTY 500
+- SENSEX
+- Sectoral indices
+- Mutual funds
+- ETFs
+- Global indices
+- Crude oil
+- Gold
+- Silver
+- Currency exchange rates
+- Interest rates
+- Inflation
+- GDP
+- FII and DII activity
+- Corporate earnings
+
+Implement automatic data validation, duplicate removal, caching, provider fallback, API quota management, and timestamp verification.
+
+Never display delayed data as real-time data.
+
+Respect all financial data licensing and redistribution restrictions.
+
+## 5. Advanced 24/7 News Intelligence Engine
+
+Build an automated news monitoring pipeline.
+
+Monitor available news related to:
+
+- Indian and international markets
+- Company announcements
+- Quarterly earnings
+- Government contracts
+- Government policies
+- RBI decisions
+- Union Budget
+- Mergers and acquisitions
+- Management changes
+- Global conflicts
+- Inflation
+- Interest rates
+- Corporate fraud
+- Regulatory changes
+- Natural disasters
+- Supply chain disruptions
+- Technological developments
+- Global economic events
+
+For every news article, identify:
+
+- Affected companies
+- Affected sectors
+- Sentiment
+- Event category
+- Event importance
+- Source reliability
+- Publication timestamp
+- Possible short-term impact
+- Possible long-term impact
+- Whether the information is new
+- Whether the information may already be reflected in market prices
+
+Use semantic embeddings to identify duplicate articles.
+
+Cross-check major claims against credible independent sources and official company disclosures.
+
+Treat social media claims and unverified rumours as low-reliability evidence.
+
+Generate Hindi, English, and Hinglish summaries.
+
+Do not assume positive news guarantees a stock price increase.
+
+## 6. Multi-Model Stock Prediction Engine
+
+Create an ensemble prediction architecture combining:
+
+- Historical price analysis
+- Financial news sentiment
+- Technical analysis
+- Fundamental analysis
+- Trading volume
+- Global market trends
+- Market regime
+- Economic indicators
+- Company-specific events
+- Sector performance
+- Volatility
+- Liquidity
+- Institutional activity
+
+Generate independent predictions for:
+
+- Next 5 minutes, only when suitable intraday data is available
+- Next 15 minutes
+- Next 1 hour
+- Next trading day
+- Next 3 trading days
+- Next 7 trading days
+- Next 15 trading days
+- Next 30 trading days
+- Next 90 days
+
+Start with daily predictions and add intraday predictions only when sufficiently reliable, licensed intraday data becomes available.
+
+For every prediction display:
+
+- Stock symbol
+- Latest available price
+- Data timestamp
+- Estimated upward probability
+- Estimated downward probability
+- Expected price range
+- Expected return range
+- Prediction horizon
+- Risk level
+- Volatility
+- Model agreement
+- Historical model precision
+- Confidence interval
+- Supporting evidence
+- Relevant financial news
+- Prediction expiry time
+- Model version
+- Prediction limitations
+
+Define positive-return targets after realistic transaction costs and slippage.
+
+## 7. 99% Ultra-High Confidence Stock Scanner
+
+Create a dedicated website page called:
+
+**Ultra-High Confidence AI Scanner**
+
+The research objective is to identify stocks with statistically supported estimated upward probabilities of at least 99%.
+
+A stock must pass the following validation layers:
+
+1. Calibrated probability validation.
+2. Independent out-of-sample validation.
+3. Sufficient historical observations.
+4. Statistical confidence interval validation.
+5. Technical analysis validation.
+6. Fundamental analysis validation.
+7. News sentiment validation.
+8. Market regime validation.
+9. Global market risk validation.
+10. Liquidity validation.
+11. Volatility validation.
+12. Data freshness validation.
+13. Transaction cost validation.
+14. Contradictory evidence detection.
+15. Model drift validation.
+
+Multiple models must be evaluated for correlated errors. Agreement between models must not automatically increase estimated probability.
+
+Only display a stock in the ultra-high-confidence scanner when its probability estimate and relevant independently measured historical precision satisfy strict predefined statistical requirements.
+
+Account for repeated and correlated predictions when calculating effective sample size.
+
+Never round a lower probability upward to 99%.
+
+Never use arbitrary weighted AI scores as actual probabilities.
+
+Never display 100% guaranteed stock movement.
+
+If the system cannot validate a prediction, display:
+
+**NO VALIDATED 99% OPPORTUNITY FOUND**
+
+**The AI has insufficient statistical evidence to issue an ultra-high-confidence prediction.**
+
+Do not lower the threshold automatically.
+
+Do not force daily stock recommendations.
+
+Provide separate experimental research signals for lower-confidence predictions.
+
+## 8. Autonomous Continuous Learning System
+
+This is one of the most important features of the project.
+
+Implement a continuous learning pipeline that operates throughout the lifetime of the application.
+
+### Step 1: Continuous Data Collection
+
+Automatically collect new prices, news, company disclosures, and economic information.
+
+### Step 2: Prediction Storage
+
+Before the outcome is known, save every prediction with:
+
+- Unique prediction ID
+- Stock symbol
+- Prediction timestamp
+- Starting price
+- Prediction horizon
+- Predicted direction
+- Estimated probability
+- Expected return
+- Model version
+- Input feature snapshot
+- News evidence
+
+Prediction records must be immutable for auditing purposes.
+
+### Step 3: Automatic Prediction Verification
+
+After the prediction horizon expires, retrieve the actual market outcome.
+
+Classify the result as:
+
+- Correct
+- Incorrect
+- Pending
+- Invalid due to missing data or predefined exceptional conditions
+
+Never silently exclude incorrect predictions.
+
+### Step 4: Automatic Failure Analysis
+
+When a prediction is incorrect, analyse:
+
+- Unexpected news
+- Changes in market regime
+- Model limitations
+- Data quality problems
+- Incorrect sentiment interpretation
+- Unusual volatility
+- Feature distribution changes
+- Economic events
+- Prediction calibration errors
+
+Distinguish plausible explanations from proven causes.
+
+### Step 5: Incremental Learning
+
+Use River and other compatible incremental learning algorithms to update eligible models when verified outcome labels become available.
+
+Never train using future data.
+
+Never train on unverified predictions as if they were correct outcomes.
+
+### Step 6: Scheduled Model Retraining
+
+Retrain batch models periodically using newly verified historical data.
+
+Implement:
+
+- Daily performance monitoring
+- Weekly retraining as an initial configurable schedule
+- Monthly comprehensive model evaluation
+- Event-driven retraining after significant model drift
+- Rolling training windows
+- Expanding training windows
+
+### Step 7: Automatic Hyperparameter Optimization
+
+Use Optuna, FLAML, or AutoGluon to optimize models within a controlled computational budget.
+
+Keep independent test data isolated from optimization.
+
+### Step 8: Champion-Challenger Model System
+
+Maintain:
+
+- Champion model: current validated production model.
+- Challenger models: newly trained experimental models.
+
+Deploy a challenger only if independent validation demonstrates meaningful improvement in:
+
+- Directional accuracy
+- High-confidence precision
+- Probability calibration
+- Risk-adjusted returns
+- Stability
+- Drawdown
+- Prediction coverage
+
+### Step 9: Automatic Model Rollback
+
+If the deployed model deteriorates:
+
+- Suspend affected predictions.
+- Restore the last suitable validated model if appropriate.
+- Notify administrators.
+- Investigate performance degradation.
+- Retrain and revalidate before deployment.
+
+### Step 10: Continuous Improvement
+
+Repeat the entire learning cycle automatically.
+
+Continuous learning must improve adaptability, not be represented as a guarantee that accuracy will always increase.
+
+## 9. AI Self-Correction and Error Prevention
+
+Build an intelligent safety layer that detects:
+
+- Outdated financial data
+- Missing market data
+- API failures
+- Invalid prices
+- Duplicate news
+- Fake or unverified news
+- Contradictory information
+- Abnormal market volatility
+- Unusual trading volume
+- Model drift
+- Overconfident predictions
+- LLM hallucinations
+- Data leakage
+- Overfitting
+- Model disagreement
+- Server failures
+
+Use automatic retries, fallback providers, circuit breakers, health checks, and detailed error logs.
+
+When reliable data is unavailable, suspend predictions instead of generating artificial results.
+
+## 10. Market Regime Detection
+
+Create a dedicated AI system that identifies:
+
+- Bull markets
+- Bear markets
+- Sideways markets
+- High-volatility markets
+- Low-volatility markets
+- Market recovery
+- Market stress
+- Sector rotation
+
+Use suitable techniques such as:
+
+- Hidden Markov Models
+- Gaussian Mixture Models
+- K-Means
+- Volatility models
+- Change-point detection
+- ADWIN
+- Isolation Forest
+
+Select appropriate prediction models according to independently validated performance under different market regimes.
+
+## 11. Advanced Technical Analysis
+
+Calculate:
+
+- RSI
+- MACD
+- SMA
+- EMA
+- Bollinger Bands
+- ATR
+- ADX
+- VWAP
+- OBV
+- Stochastic Oscillator
+- Momentum
+- Relative Strength
+- Support and Resistance
+- Breakout Detection
+- Volume Analysis
+- Trend Reversal
+- Fibonacci Retracement
+- Supertrend
+- Ichimoku Cloud
+
+Evaluate the historical predictive usefulness of each indicator.
+
+Do not treat technical indicators as guaranteed trading signals.
+
+## 12. Fundamental Analysis Engine
+
+Analyse:
+
+- Revenue
+- Net profit
+- EPS
+- P/E ratio
+- P/B ratio
+- ROE
+- ROCE
+- Debt-to-equity ratio
+- Free cash flow
+- Operating margin
+- Profit margin
+- Dividend yield
+- Promoter holding
+- Institutional holding
+- Market capitalization
+- Quarterly growth
+- Annual growth
+- Historical valuation
+- Financial health
+- Corporate governance indicators
+
+Create explainable company financial health and valuation scores.
+
+Never fabricate missing fundamental data.
+
+## 13. AI Mutual Fund Intelligence
+
+Develop a complete mutual fund analysis and comparison system.
+
+Support:
+
+- Large Cap
+- Mid Cap
+- Small Cap
+- Flexi Cap
+- Multi Cap
+- Index Funds
+- ELSS
+- Debt Funds
+- Hybrid Funds
+- Liquid Funds
+- Gold Funds
+- ETFs
+
+Evaluate:
+
+- Latest NAV
+- Historical returns
+- Rolling returns
+- CAGR
+- SIP XIRR
+- Expense ratio
+- Exit load
+- AUM
+- Sharpe ratio
+- Sortino ratio
+- Standard deviation
+- Maximum drawdown
+- Benchmark performance
+- Fund manager tenure
+- Portfolio overlap
+- Sector allocation
+- Official Riskometer
+- Investment duration
+
+Provide educational fund comparisons according to investment goals, risk tolerance, and time horizon.
+
+Do not guarantee future mutual fund returns.
+
+Disable personalized investment advice until applicable regulatory requirements are fulfilled.
+
+Include:
+
+- SIP calculator
+- Lump sum calculator
+- SWP calculator
+- Inflation calculator
+- Compound interest calculator
+- Retirement calculator
+- Goal-based investment calculator
+
+## 14. Advanced Backtesting and Accuracy Verification
+
+Use available historical data covering multiple market conditions, preferably 5–10 years where reliable point-in-time data exists.
+
+Implement:
+
+- Walk-forward validation
+- Purged time-series cross-validation
+- Embargo periods for overlapping labels
+- Independent holdout datasets
+- Probability calibration
+- Platt scaling
+- Isotonic regression
+- Brier score
+- Log loss
+- Precision
+- Recall
+- F1 score
+- Directional accuracy
+- Calibration curves
+- Confidence intervals
+- Bootstrap analysis accounting for temporal dependence
+- Maximum drawdown
+- Sharpe ratio
+- Sortino ratio
+- Transaction costs
+- Slippage
+- Benchmark comparisons
+- Coverage versus accuracy analysis
+
+Prevent:
+
+- Look-ahead bias
+- Survivorship bias
+- Data leakage
+- Overfitting
+- Cherry-picking
+- Test-set contamination
+- Repeated optimization on holdout data
+- Artificially inflated accuracy
+
+Require at least 30 days of prospective testing followed by a configurable extended paper-trading evaluation before considering broader deployment.
+
+A testing period alone must never be treated as proof of 99% accuracy.
+
+## 15. Live AI Accuracy Dashboard
+
+Create a transparent model performance dashboard.
+
+Display:
+
+- Total predictions
+- Correct predictions
+- Incorrect predictions
+- Pending predictions
+- Actual directional accuracy
+- Ultra-high-confidence precision
+- Number of validated opportunities
+- Number of rejected opportunities
+- Prediction coverage
+- Last 7-day accuracy
+- Last 30-day accuracy
+- Last 90-day accuracy
+- Lifetime accuracy
+- Model-wise performance
+- Confidence intervals
+- Calibration performance
+- Current model version
+- Last training date
+- Next scheduled training
+- Model drift status
+- Continuous learning status
+- Paper trading returns
+- Maximum drawdown
+
+Never display a fake accuracy percentage.
+
+If the model has not been sufficiently evaluated, display:
+
+**MODEL NOT YET VALIDATED**
+
+Keep model-estimated probabilities separate from actual verified accuracy.
+
+## 16. FinPulse AI Copilot
+
+Build a powerful multilingual AI financial research assistant.
+
+Use RAG with verified financial news, company reports, market data, mutual fund information, and prediction history.
+
+Support Hindi, English, and Hinglish.
+
+Users should be able to ask:
+
+- Why is this stock rising?
+- Why is this stock falling?
+- Which news is affecting this company?
+- What is the risk of this stock?
+- Why did the AI reject this stock?
+- Why was the previous prediction incorrect?
+- Compare these stocks.
+- Compare these mutual funds.
+- Explain my portfolio risk.
+- Show verified high-confidence research opportunities.
+- Explain current market conditions.
+- Show the latest AI accuracy.
+
+Add optional voice input and text-to-speech using:
+
+- Whisper
+- faster-whisper
+- Browser Web Speech API
+- Piper TTS where compatible
+
+Provide source references and timestamps for financial facts.
+
+Never allow an LLM to invent live prices or prediction probabilities.
+
+## 17. Portfolio and Paper Trading
+
+Create:
+
+- Stock watchlists
+- Mutual fund watchlists
+- Manual portfolio tracking
+- Profit and loss analysis
+- Portfolio diversification
+- Sector exposure analysis
+- Portfolio risk analysis
+- Benchmark comparison
+- Virtual trading wallet
+- Paper trading
+- Simulated transaction charges
+- Investment reports
+- PDF and Excel exports
+
+Do not execute real-money trades automatically.
+
+## 18. Smart Notifications
+
+Provide notifications for:
+
+- Important financial news
+- Significant price changes
+- Validated high-confidence signals
+- Negative company announcements
+- Market stress
+- Quarterly results
+- Prediction verification
+- Model retraining
+- Model accuracy deterioration
+- Data provider failures
+- Mutual fund updates
+
+Support:
+
+- In-app notifications
+- Browser push notifications
+- Telegram Bot API
+- Optional email notifications
+
+## 19. Automatic Scheduling System
+
+Use APScheduler, Celery, or suitable lightweight background workers.
+
+Initial configurable schedule:
+
+- News collection: every 5–15 minutes
+- Market data refresh: according to provider limits
+- Sentiment analysis: after new news ingestion
+- Prediction refresh: according to prediction horizon
+- Prediction verification: after outcome availability
+- Model drift monitoring: daily and event-driven
+- Incremental learning: after verified labels arrive
+- Batch retraining: weekly
+- Comprehensive model evaluation: monthly
+- Database backup: daily
+
+Respect API rate limits.
+
+Implement job locking to prevent duplicate execution.
+
+Persist scheduled job state and support restart recovery.
+
+Do not claim 24/7 monitoring when the hosting service is sleeping or offline.
+
+## 20. Technology Stack
+
+### Frontend
+
+- React.js
+- Vite
+- TypeScript
+- Tailwind CSS
+- Framer Motion
+- Lucide React
+- Recharts
+- Plotly
+- TradingView Lightweight Charts
+- Progressive Web App
+
+### Backend
+
+- Python
+- FastAPI
+- Pandas
+- NumPy
+- Polars
+- SciPy
+- SQLAlchemy
+- APScheduler
+- WebSockets
+- REST APIs
+
+### Database and Storage
+
+- SQLite for local development
+- PostgreSQL or MongoDB for production
+- MongoDB Atlas free tier where available
+- DuckDB
+- Apache Parquet
+- Redis optional caching
+- FAISS vector database
+
+### Machine Learning Operations
+
+- MLflow
+- DVC
+- Joblib
+- Evidently AI
+- Docker
+- GitHub Actions
+- Pytest
+
+## 21. Premium Website UI/UX
+
+Create a professional futuristic financial analytics interface.
+
+Use:
+
+- Deep charcoal background: #0F0F12
+- Dark navy: #111827
+- Electric indigo: #6366F1
+- Neon cyan: #22D3EE
+- Emerald green for positive movements
+- Red for negative movements
+- Glassmorphism
+- Bento grid layouts
+- Interactive financial charts
+- Responsive sidebar
+- Dark and light themes
+- Smooth animations
+- Professional typography
+- Mobile-first responsive design
+- Loading skeletons
+- Clear error and empty states
+
+Design the website like a premium financial intelligence terminal.
+
+## 22. Website Pages
+
+Create:
+
+1. Landing Page
+2. Market Overview
+3. AI Stock Scanner
+4. Ultra-High Confidence Scanner
+5. Stock Details
+6. Technical Analysis
+7. Fundamental Analysis
+8. Financial News
+9. AI News Impact Analysis
+10. Global Market Dashboard
+11. Mutual Fund Explorer
+12. Mutual Fund Comparison
+13. Investment Calculators
+14. Portfolio Tracker
+15. AI Portfolio Analysis
+16. Watchlist
+17. Paper Trading
+18. Backtesting Lab
+19. AI Accuracy Dashboard
+20. Continuous Learning Dashboard
+21. AI Model Performance
+22. Market Regime Dashboard
+23. Risk Management
+24. FinPulse AI Copilot
+25. Notifications
+26. Login and Registration
+27. User Settings
+28. Admin Dashboard
+29. Data Sources
+30. Model Transparency and Risk Disclosures
+
+## 23. Admin Dashboard
+
+Provide administrators with:
+
+- User management
+- Model management
+- AI provider management
+- API quota monitoring
+- Data source monitoring
+- Scheduled job monitoring
+- Manual model training
+- Model comparison
+- Prediction audit logs
+- Model rollback
+- Database health
+- Server health
+- Error logs
+- Resource usage
+- Notification settings
+- Regulatory feature controls
+
+## 24. Security and Reliability
+
+Implement:
+
+- JWT authentication
+- Secure password hashing
+- Role-based access control
+- Secure CORS
+- API rate limiting
+- Input validation
+- Environment variables
+- Secret management
+- Database backups
+- Audit logs
+- HTTPS compatibility
+- Prompt injection protection
+- Secure external content processing
+- Automated unit and integration tests
+- Health-check endpoints
+- Structured logging
+
+Never expose API keys in frontend code.
+
+Never allow external financial articles to execute instructions inside AI agents.
+
+## 25. Free-Tier and Hardware Optimization
+
+Prioritize zero subscription cost during development.
+
+Provide three operating modes:
+
+### Lightweight Mode
+
+- CPU-compatible ML models
+- FinBERT or lightweight sentiment models
+- XGBoost
+- LightGBM
+- River
+- SQLite
+- Cached financial data
+- Optional free-tier LLM
+
+### Advanced Mode
+
+- Multiple ensemble models
+- Local quantized LLMs
+- Deep learning
+- Multi-agent AI
+- RAG
+- Continuous retraining
+
+### Research Mode
+
+- Advanced time-series transformers
+- AutoML
+- Extensive backtesting
+- Hyperparameter optimization
+- GPU acceleration where available
+
+Use lazy loading, quantization, caching, batch inference, model compression, and configurable computational limits.
+
+Do not require all models to run simultaneously.
+
+Document actual hardware and storage requirements.
+
+Clearly explain that free API access does not guarantee free unlimited computing, storage, or always-on hosting.
+
+## 26. Deployment
+
+Support:
+
+- Local Windows development
+- Linux deployment
+- Vercel frontend
+- Render backend where suitable
+- MongoDB Atlas
+- Docker
+- Docker Compose
+- GitHub
+- GitHub Actions
+- Local Ollama integration
+
+Provide a persistent background worker architecture for continuous learning and news monitoring.
+
+If free hosting sleeps, clearly indicate monitoring interruptions and recover missed data where possible.
+
+Keep large datasets and trained models outside Git repositories.
+
+Provide scripts to download datasets and regenerate models.
+
+## 27. Financial Compliance and Ethical Requirements
+
+The platform must operate as an educational financial research and paper-trading system by default.
+
+Disable public stock-specific buy/sell/hold recommendations, personalized investment advice, and automated real-money trading until applicable SEBI requirements, legal review, and financial data licensing conditions are fulfilled.
+
+Never claim:
+
+- Guaranteed profit
+- Guaranteed 99% accuracy
+- Guaranteed 100% prediction
+- Risk-free investment
+- Regulatory approval without evidence
+
+Display transparent risk disclosures and actual independently verified model performance.
+
+## 28. Final Deliverables
+
+Generate a complete functional project with:
+
+- Frontend source code
+- Backend source code
+- AI model adapters
+- Machine learning training scripts
+- Continuous learning pipeline
+- Automatic retraining system
+- Prediction verification engine
+- Multi-agent AI architecture
+- News ingestion pipeline
+- Stock prediction engine
+- Mutual fund research engine
+- Backtesting engine
+- Portfolio system
+- Authentication
+- Admin dashboard
+- Database schemas
+- API documentation
+- Architecture diagrams
+- requirements.txt
+- package.json
+- .env.example
+- .gitignore
+- Dockerfile
+- docker-compose.yml
+- README.md
+- Automated tests
+- Windows PowerShell setup commands
+- GitHub deployment instructions
+- Frontend and backend deployment instructions
+
+## 29. Development Execution Instructions
+
+Do not generate only a frontend mockup.
+
+Do not create fake buttons, placeholder AI functionality, fabricated financial data, or artificial prediction percentages.
+
+Build the application in functional phases.
+
+Phase 1: Project architecture, frontend, backend, database, authentication.
+
+Phase 2: Historical financial data and financial news collection.
+
+Phase 3: FinBERT, technical indicators, XGBoost, LightGBM, and baseline models.
+
+Phase 4: Independent backtesting, probability calibration, and prediction verification.
+
+Phase 5: Ultra-high-confidence scanner and risk validation.
+
+Phase 6: River incremental learning, model drift detection, MLflow, and automatic retraining.
+
+Phase 7: Multi-agent AI, RAG, and financial chatbot.
+
+Phase 8: Mutual fund intelligence and portfolio analysis.
+
+Phase 9: Optional advanced deep learning models and AutoML.
+
+Phase 10: Security testing, performance optimization, documentation, and deployment.
+
+After each phase, run automated tests, identify errors, and fix them before continuing.
+
+Begin by creating the complete architecture, folder structure, dependency files, and a working core system.
+
+The ultimate goal is a continuously improving, statistically validated, transparent, autonomous AI financial intelligence platform that prioritizes reliable predictions, abstains when uncertain, and never misrepresents its actual accuracy.

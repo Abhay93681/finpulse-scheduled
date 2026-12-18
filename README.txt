@@ -1,0 +1,4 @@
+FinPulse 2.0 initial repair patch for Phase 9.6 (corrected JSX).
+Stop backend, worker and frontend. Back up project and database. Merge backend and frontend folders into existing project, replacing matching files only. Keep .env, .venv, database and existing modules. Restart all three processes.
+New endpoints: /api/research/company?symbol=SBIN.NS and /api/predictions/forward.
+Forward ledger uses completed weekday daily bars after 16:00 IST, up/down beyond +/-0.5%, otherwise sideways. Separate from legacy learning and accuracy. No exchange holiday calendar or intraday forecasting. News rules are conservative evidence labels, not trained prediction features. Corporate action outcomes are skipped. Existing strong ranking filters unchanged. No guarantee of forecasts or accuracy. Optimization display deduplicates by symbol, not database or scheduler. Live provider and browser integration not tested.

@@ -1,0 +1,11 @@
+.env*
+*.db*
+*.sqlite*
+*.joblib
+*.log
+.venv/
+__pycache__/
+node_modules/
+models/
+backups/
+*.gz
