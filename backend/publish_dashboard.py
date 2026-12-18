@@ -21,7 +21,8 @@ if __name__=='__main__':
     from cloud import restore
     client=HfApi(token=os.environ['SPACE_TOKEN'])
     info=client.space_info(SPACE)
-    if not info.private or info.sdk!='static':raise RuntimeError('Create a private Static HTML Space first')
+    if info.sdk != 'static':
+        raise RuntimeError('Static HTML Space required')
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['FINPULSE_DB']=str(Path(tmp)/'ledger.db')
         restore(os.environ['FINPULSE_DB'])
