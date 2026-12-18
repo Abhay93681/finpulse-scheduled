@@ -1,0 +1,32 @@
+name: Publish FinPulse dashboard
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["FinPulse daily learning"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency: finpulse-dashboard
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix static-ui && npm run build --prefix static-ui -- --base=./
+      - run: python -m pip install 'huggingface_hub>=0.27,<2' numpy pandas
+      - run: python backend/publish_dashboard.py
+        env:
+          HF_DATASET: ${{ secrets.HF_DATASET }}
+          FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
+          SPACE_TOKEN: ${{ secrets.HF_SPACE_TOKEN }}

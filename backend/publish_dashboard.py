@@ -1,0 +1,30 @@
+import os, tempfile,json,datetime as dt
+from pathlib import Path
+from contextlib import closing
+SPACE='abhay43/finpulse-dashboard'
+def export(folder):
+    import core,adaptive_learning as a
+    state=a.overview(limit=1000)
+    with closing(core.connect()) as c:
+        histories={}
+        for symbol, in c.execute('SELECT DISTINCT symbol FROM prices LIMIT 50'):
+            histories[symbol]=[dict(r) for r in c.execute('SELECT session,close FROM prices WHERE symbol=? ORDER BY session DESC LIMIT 252',(symbol,))][::-1]
+        prices=[dict(symbol=s,**r[-1]) for s,r in histories.items() if r]
+        news=[dict(r) for r in c.execute("SELECT title,url,published FROM news WHERE url LIKE 'https://%' ORDER BY fetched DESC LIMIT 30")]
+        last=c.execute("SELECT finished FROM jobs WHERE name='scheduled_run' ORDER BY id DESC LIMIT 1").fetchone()
+    if not last:raise RuntimeError('Missing batch data')
+    result=dict(last=last[0],adaptive=state,history=histories,overview=dict(prices=prices,news=news))
+    (folder/'snapshot.json').write_text(json.dumps(result,allow_nan=False),encoding='utf8')
+    (folder/'README.md').write_text('---\ntitle: FinPulse Dashboard\nsdk: static\napp_file: index.html\n---\nPrivate research dashboard.\n',encoding='utf8')
+if __name__=='__main__':
+    from huggingface_hub import HfApi
+    from cloud import restore
+    client=HfApi(token=os.environ['SPACE_TOKEN'])
+    info=client.space_info(SPACE)
+    if not info.private or info.sdk!='static':raise RuntimeError('Create a private Static HTML Space first')
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ['FINPULSE_DB']=str(Path(tmp)/'ledger.db')
+        restore(os.environ['FINPULSE_DB'])
+        folder=Path('static-ui/dist')
+        export(folder)
+        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update private FinPulse dashboard')
