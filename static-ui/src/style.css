@@ -75,3 +75,11 @@ article,.stats button{background:var(--panel);border:1px solid var(--line);borde
 .indices b{display:block;margin:4px 0;font-size:18px}
 .sessionPick{display:flex;width:100%;justify-content:space-between;flex-wrap:wrap;margin:6px 0}
 .headline a{overflow-wrap:anywhere}
+.scheme{white-space:normal;min-width:220px;max-width:320px}
+.detail{overflow-wrap:anywhere}
+.detail p{line-height:1.65}
+.tools label input{width:110px}
+nav{gap:3px;margin-bottom:14px}
+nav button{padding-block:10px}
+.rank b small{font-weight:500;font-size:10px}
+@media(max-width:600px){.tools label{width:100%;display:flex;justify-content:space-between;align-items:center}.rank b{overflow-wrap:anywhere}}

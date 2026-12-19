@@ -4,6 +4,9 @@ POS = r'\b(profit growth|profit rises|profit jumps|wins order|order win|raises g
 NEG = r'\b(profit falls|profit drops|net loss|cuts guidance|downgrade[ds]?|fraud|default|regulatory penalty)\b'
 
 def classify(title):
+    if re.search(r'\b(not|denies|denied|rumour|may|could|expected|forecast|likely)\b',title,re.I):return 'uncertain'
+    title=re.sub(r'\b(net profit|revenue|earnings|profit) (surges|rallies|climbs|grows|soars|increases|rises|jumps)\b','profit rises',title,flags=re.I)
+    title=re.sub(r'\b(net profit|revenue|earnings|profit) (declines|slumps|slides|plunges|shrinks|dips|drops|falls)\b','profit falls',title,flags=re.I)
     p=bool(re.search(POS,title,re.I)); n=bool(re.search(NEG,title,re.I))
     return 'positive' if p and not n else 'negative' if n and not p else 'uncertain'
 

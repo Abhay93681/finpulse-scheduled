@@ -128,7 +128,8 @@ def company_news(symbol,name,index):
     for row in headlines:
         title=row['title'] or ''
         key=re.sub(r'\s+',' ',title.lower()).strip()
-        if not pattern or not re.search(pattern,title,re.I) or key in seen:continue
+        from intelligence32 import matches
+        if not matches(symbol,title) or not pattern or not re.search(pattern,title,re.I) or key in seen:continue
         if re.search(r'share price.*(chart|live)|top \d+ stocks|shopping',title,re.I):continue
         seen.add(key)
         # FinBERT classification is only used if already present at snapshot time.

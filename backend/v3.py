@@ -58,6 +58,8 @@ def select(day):
     return (first[:55]+middle[:40]+rest[:25]+first[55:]+middle[40:]+rest[25:])[:max(0,120-used)]
 
 def aliases(symbol,name):
+    if symbol=='ITC.NS':return ['ITC','ITC Limited']
+    if symbol=='LT.NS':return ['Larsen & Toubro','Larsen and Toubro']
     base=re.sub(r'\b(limited|ltd|private|incorporated)\b','',name or '',flags=re.I).strip(' .')
     names=list(a.ALIASES.get(symbol,[]))
     if len(base)>=4:names.append(base)
@@ -158,6 +160,13 @@ def run(day):
         if s not in cache:
             if time.monotonic()>deadline:raise TimeoutError('Batch time budget')
             cache[s]=a.source_history(s,period='2y')
+            try:
+                df=a.clean_bars(cache[s],day)
+                if s!='^NSEI' and len(df):
+                    with closing(connect()) as db,db:
+                        db.executemany('INSERT OR REPLACE INTO prices(symbol,session,close,volume,fetched) VALUES(?,?,?,?,?)',
+                            [(s,str(r.session),float(r.Close),float(r.Volume),now()) for r in df.tail(252).itertuples()])
+            except Exception as exc:print('Chart skipped',s,type(exc).__name__)
             time.sleep(.25)
         return cache[s]
     dates=[]

@@ -11,7 +11,7 @@ concurrency:
 jobs:
   learn:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,10 +29,13 @@ jobs:
         continue-on-error: true
         run: python backend/intraday.py
         env:
+          ENABLE_FINBERT: ${{ vars.ENABLE_FINBERT }}
+          MF_SCHEMES: ${{ vars.MF_SCHEMES }}
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
       - run: python backend/cloud.py
         env:
+          MF_SCHEMES: ${{ vars.MF_SCHEMES }}
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
           ENABLE_FINBERT: ${{ vars.ENABLE_FINBERT }}

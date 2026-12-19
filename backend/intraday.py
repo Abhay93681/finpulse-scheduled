@@ -1,4 +1,4 @@
-"""FinPulse 3.1. Independent, expiring five-minute research snapshots."""
+"""FinPulse 3.2. Independent, expiring five-minute research snapshots."""
 import datetime as dt
 import json, os, re
 from concurrent.futures import ThreadPoolExecutor
@@ -7,6 +7,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
+import intelligence32 as smart
 
 IST = ZoneInfo('Asia/Kolkata')
 FILE = 'intraday-v1.json'
@@ -16,6 +17,8 @@ NAMES = dict(SBIN='State Bank of India', TCS='Tata Consultancy Services',
     LT='Larsen & Toubro', AXISBANK='Axis Bank', MARUTI='Maruti Suzuki',
     SUNPHARMA='Sun Pharmaceutical', WIPRO='Wipro', TATASTEEL='Tata Steel',
     NTPC='NTPC Limited')
+NAMES={**{s:s for s in smart.SECTOR},**NAMES}
+NEWS_TARGETS=set(NAMES)
 GLOBAL = {'S&P 500':'^GSPC','Nasdaq':'^IXIC','Nikkei':'^N225','Hang Seng':'^HSI','Nifty 50':'^NSEI'}
 LABELS = ('down','side','up')
 
@@ -55,7 +58,7 @@ def forecast(groups,t):
     g=groups[day]
     end=g.index[-1]+pd.Timedelta(minutes=5)
     n=len(g)
-    if n<2 or t-end>dt.timedelta(minutes=15) or end.hour*60+end.minute>900:return None
+    if n<2 or t-end>=dt.timedelta(minutes=15) or end.hour*60+end.minute>900:return None
     x=feature(g,n)
     if x is None:return None
     history=[]
@@ -97,7 +100,7 @@ def evidence(symbol,t):
         try:when=parsedate_to_datetime(published).astimezone(IST)
         except (TypeError,ValueError,OverflowError):continue
         if not dt.timedelta(0)<=t-when<=dt.timedelta(hours=48):continue
-        if any(re.search(r'\b'+re.escape(a)+r'\b',title,re.I) for a in aliases(s,name)):
+        if smart.matches(symbol,title) and any(re.search(r'\b'+re.escape(a)+r'\b',title,re.I) for a in aliases(s,name)):
             items[title]=dict(title=title,url=url,at=when.isoformat(),tone=classify(title))
     return sorted(items.values(),key=lambda r:r['at'],reverse=True)[:3],ok
 
@@ -114,7 +117,7 @@ def index_row(name):
     except Exception as exc:print(name,type(exc).__name__)
 
 def scan(symbol,t):
-    try:news,ok=evidence(symbol,t)
+    try:news,ok=evidence(symbol,t) if symbol in NEWS_TARGETS else ([],False)
     except Exception as exc:
         print(symbol,'news',type(exc).__name__)
         news,ok=[],False
@@ -126,20 +129,43 @@ def scan(symbol,t):
 
 def update(state,t):
     records=state.setdefault('records',[])
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    global NEWS_TARGETS
+    cache=state.setdefault('feeds',{})
+    NEWS_TARGETS=set(sorted(NAMES,key=lambda s:cache.get(s,{}).get('checked',''))[:24])
+    with ThreadPoolExecutor(max_workers=4) as pool:
         indices=[r for r in pool.map(index_row,GLOBAL) if r]
         results=list(pool.map(lambda s:scan(s,t),NAMES))
     done=clock()
+    for s,news,ok,_ in results:
+        if s in NEWS_TARGETS:
+            previous={n['title']:n for n in cache.get(s,{}).get('news',[]) if n.get('method')=='FinBERT'}
+            for n in news:
+                if n['title'] in previous:n.update(tone=previous[n['title']]['tone'],method='FinBERT')
+            cache[s]=dict(checked=done.isoformat(),ok=ok,news=news if ok else cache.get(s,{}).get('news',[]))
+    if done.hour>=16:smart.finbert(cache)
+    results=[(s,[n for n in cache.get(s,{}).get('news',[]) if 0<=(done-dt.datetime.fromisoformat(n['at'])).total_seconds()<=172800],
+              cache.get(s,{}).get('ok',False),groups) for s,_,_,groups in results]
     rows=[]
     seen={(r['symbol'],r['asof']) for r in records}
     for s,news,ok,groups in results:
         settle(records,s,groups,done)
         f=forecast(groups,done)
-        if f and (s,f['asof']) not in seen and f['call']!='tie':
+        rows.append(dict(symbol=s,name=NAMES[s],sector=smart.SECTOR.get(s,'Other'),news=news,feed=ok,
+                         checked=cache.get(s,{}).get('checked'),forecast=f))
+    smart.context(rows,indices)
+    learning=smart.learn(records,rows,str(done.date()))
+    existing={(r['symbol'],r['asof']):r for r in records if r['day']==str(done.date())}
+    for row in rows:
+        s,f=row['symbol'],row['forecast']
+        if f and (s,f['asof']) in existing:
+            row['forecast']=existing[s,f['asof']]
+        elif f and (s,f['asof']) not in seen:
             records.append(dict(symbol=s,created=done.isoformat(),**f))
-        rows.append(dict(symbol=s,name=NAMES[s],news=news,feed=ok,forecast=f))
-    verified=[r for r in records if r.get('actual')]
-    state['view']=dict(at=done.isoformat(),phase=phase(done),indices=indices,rows=rows,
+
+    verified=[r for r in records if r.get('actual') and r['call']!='tie']
+    signals=[r for r in verified if r.get('signal') in ('up','down')]
+    state['view']=dict(learning=learning,signalCount=len(signals),signalCorrect=sum(r['call']==r['actual'] for r in signals),
+        funds=state.get('funds',{}),at=done.isoformat(),phase=phase(done),indices=indices,rows=rows,
         total=len(records),verified=len(verified),correct=sum(r['actual']==r['call'] for r in verified),
         recent=[{k:r[k] for k in ('symbol','asof','price','call','actual','end_price')} for r in verified[-12:]][::-1])
     print('Intraday',len(records),'recorded',len(verified),'verified',sum(bool(r['forecast']) for r in rows),'current')
@@ -160,6 +186,18 @@ if __name__=='__main__':
     repo,token=os.environ['HF_DATASET'],os.environ['FP_TOKEN']
     api=HfApi(token=token)
     rev,state=load(api,repo,token)
+    from cloud import restore
+    import tempfile,sqlite3
+    from contextlib import closing
+    with tempfile.TemporaryDirectory() as tmp:
+        db=Path(tmp)/'catalog.db'
+        restore(db,revision=rev)
+        with closing(sqlite3.connect(db)) as c:
+            for s,name in c.execute('SELECT symbol,name FROM market_universe'):
+                if name and s.removesuffix('.NS') in NAMES:NAMES[s.removesuffix('.NS')]=name
+    current=clock()
+    if not state.get('funds',{}).get('items') or (current.hour>=16 and state.get('funds',{}).get('at','')[:10]!=str(current.date())):
+        state['funds']=smart.fund_snapshot(state.get('funds',{}),current)
     update(state,clock())
     api.upload_file(path_or_fileobj=json.dumps(state,allow_nan=False).encode(),path_in_repo=FILE,
         repo_id=repo,repo_type='dataset',parent_commit=rev,commit_message='FinPulse intraday research')
