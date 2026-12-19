@@ -1,3 +1,4 @@
+import Audit from './Audit34'
 import NewsDesk from './NewsDesk'
 import {Directory,Assistant,FundDesk,Quality,signal} from './Desk'
 import Session from './Session'
@@ -116,7 +117,7 @@ function Research({d}){
  const fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—'
  const lines=stock?{
  Outlook:p?'The model ranks '+order[0]+' first at '+pct(p[order[0]])+'. The gap to '+order[1]+' is '+fmt(diff*100,1)+' percentage points. '+(diff<.1?'The two leading estimates are close.':''):'No forecast recorded for this horizon.',
- News:stock.matched?stock.counts.positive+' positive, '+stock.counts.negative+' negative and '+stock.counts.uncertain+' uncertain headline matches. '+(h===1&&stock.model==='adaptive-v1'?'This model uses news features.':'The displayed model uses prices and technical data only.'):'No company headlines matched. News may be missing.',
+ News:stock.matched?stock.counts.positive+' positive, '+stock.counts.negative+' negative and '+stock.counts.uncertain+' uncertain headline matches. '+(h===1&&['news-blend-v1','adaptive-v1'].includes(stock.model)?'This model uses news features.':'The displayed model uses prices and technical data only.'):'No company headlines matched. News may be missing.',
  Risk:'20-session daily volatility: '+pct(t.volatility)+'. '+(report[h]?'Verified outcomes for this horizon: '+report[h].verified+'.':'Verified next-session outcomes: '+d.verified+'.')+' Model estimates can be wrong.'
  }:{}
  return <><article><div className="between"><h2>Stock research</h2><small>Close of {anchor} · {stocks.length} companies</small></div>
@@ -129,6 +130,8 @@ function Research({d}){
  {p&&<div className="prob">{['up','side','down'].map(k=><div key={k} className={k==='up'?'positive':k==='down'?'negative':''}>{k} <b>{pct(p[k])}</b><div><i style={{width:pct(p[k])}}/></div></div>)}</div>}
  <div className="tools">{['Outlook','News','Risk'].map(k=><button key={k} aria-pressed={question===k} onClick={()=>Q(k)}>{k}</button>)}</div>
  <p role="status">{lines[question]}</p>
+ {t.range20&&<p>20-session close range · {t.range20} · Volume vs prior 20 sessions {fmt(t.volumeRatio)}×</p>}
+ {h===1&&t.walk&&<div className="headline"><b>Historical walk-forward · Price baseline</b><p>{t.walk.n} tests · Accuracy {pct(t.walk.accuracy)} · Most frequent class benchmark {pct(t.walk.baseline)} · Brier {fmt(t.walk.brier,3)}</p><small>Three consecutive 20-session tests. Separate from verified live results.</small></div>}
  <small>RSI 14 · {fmt(t.rsi,1)} &nbsp; MACD / price · {pct(t.macd)} &nbsp; Volume / 20-day average · {fmt(t.volume)}×</small>
  {stock.headlines.map(n=><div className="headline" key={n.url}><a href={n.url} target="_blank" rel="noreferrer">{n.title}</a><small>{n.label} · {n.method} · {n.published}</small></div>)}</div>}</div></article>
  <article><h2>Industry outlook</h2><p>Average estimated upward probability among sampled stocks with an industry label. {h} session horizon.</p>
@@ -143,7 +146,7 @@ function App(){
  function go(n){P(n);O(false);window.scrollTo(0,0)}
  return <div className={'shell '+(collapsed?'collapsed ':'')+(open?'open':'')}>
  {open&&<button aria-label="Close menu" className="scrim" onClick={()=>O(false)}/>}
- <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>3.3</em></span></div>
+ <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>3.4</em></span></div>
  <nav>{nav.map((n,i)=>{const Icon=icons[i];return <React.Fragment key={n}>{[0,4,7].includes(i)&&<small>{i===0?'Workspace':i===4?'Research':'Tools'}</small>}<button title={n} aria-label={n} aria-current={page===n?'page':undefined} onClick={()=>go(n)}><Icon/><span>{n}</span></button></React.Fragment>})}</nav>
  <button className="worker" onClick={()=>go('System')} title="Worker status"><i className={s?.worker_online&&!error?'online':''}/><span>{error?'API unavailable':!s?'Connecting…':'Scheduled runs'}</span></button></aside>
  <main><header><button className="desktop" aria-label="Toggle sidebar" onClick={()=>C(!collapsed)}><PanelLeft/></button><button className="mobile" aria-label="Open navigation" onClick={()=>O(true)}><Menu/></button><h1>{page}</h1><Refresh/><button aria-label="Switch theme" onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button></header><p>Last daily forecast batch · {s?.jobs?.[0]?.finished?new Date(s.jobs[0].finished).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Loading…'}</p>
@@ -157,7 +160,7 @@ function App(){
  {page==='News'&&<NewsDesk data={data} d={d}/>}
  {page==='AI Assistant'&&<><Assistant data={data} d={d}/></>}
  {page==='Mutual funds'&&<FundDesk view={d?.session}/>}
- {page==='Learning lab'&&<><Quality view={d?.session}/><ForwardHistory/><Mistakes d={d}/><Ranks d={d}/></>}
+ {page==='Learning lab'&&<><Audit d={d}/><Quality view={d?.session}/><ForwardHistory/><Mistakes d={d}/><Ranks d={d}/></>}
  {page==='Optimization'&&<Optimization/>}
  {page==='System'&&<article><h2>Snapshot health</h2><p>Intraday · {d?.session?.at||'Waiting'} · {d?.session?.rows?.length||0} tracked · {d?.session?.indices?.length||0}/5 indices</p><p>Daily · {d?.today_count||0} scored · {d?.today_unavailable||0} unavailable · {data?.catalogue?.length||0} listed</p><h2>Daily batch history · UTC</h2><p>Last batch · {s?.jobs?.find(j=>j.name==='scheduled_run')?.finished||'Waiting for first snapshot'}</p>{s?.jobs?.map(j=><div className="headline" key={j.id}><b>{j.name} · {j.status}</b><p>{j.detail}</p><small>{j.finished}</small></div>)}</article>}
  <footer>FinPulse AI Pro · Experimental research · Scheduled snapshots · On-demand changes are temporary</footer></main></div>

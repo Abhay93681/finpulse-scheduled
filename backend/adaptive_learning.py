@@ -72,11 +72,8 @@ def clean_bars(raw, end):
     d=d[(d.session<=end)&(close>0)&np.isfinite(close)]
     return d.sort_values('session').drop_duplicates('session',keep='last').reset_index(drop=True)
 
-def fitted_price(d):
+def price_frame(d):
     """Past labels only; final row has no target. Adjusted close for features."""
-    from sklearn.preprocessing import StandardScaler
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.pipeline import make_pipeline
     p=pd.to_numeric(d['Adj Close'] if 'Adj Close' in d else d.Close,errors='coerce')
     r=p.pct_change(fill_method=None)
     x=pd.DataFrame({'r1':r,'r5':p.pct_change(5,fill_method=None),
@@ -85,6 +82,13 @@ def fitted_price(d):
     y=p.shift(-1)/p-1
     target=y.map(lambda z:CLASSES.index(direction(z)) if pd.notna(z) else np.nan)
     x=x.replace([np.inf,-np.inf],np.nan)
+    return x,target
+
+def fitted_price(d):
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    x,target=price_frame(d)
     training=x.join(target.rename('y')).dropna()
     if len(training)<150 or x.iloc[-1].isna().any() or set(training.y)!={0,1,2}:return None
     model=make_pipeline(StandardScaler(),LogisticRegression(C=.2,max_iter=300))
@@ -248,6 +252,10 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
             if selection is not None:
                 import v3
                 extra=v3.research(d)
+                try:
+                    import audit34
+                    extra[0].update(audit34.diagnostics(d))
+                except Exception as err:log.warning('Diagnostics skipped %s %s',symbol,type(err).__name__)
             created=get_time()
             if created.astimezone(IST).date()!=local.date():break
             with closing(connect()) as c,c:
@@ -263,7 +271,7 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
         if history is source_history:time.sleep(.25)
     return f'{saved} new forecasts / {len(rows)} attempted; {failures} unavailable; learner sees {report["training_rows"]} verified snapshots'
 
-def verify_adaptive(history=source_history,get_time=clock,batch=None):
+def verify_adaptive(history=source_history,get_time=clock,batch=None,calendar=None):
     t=get_time(); local=t.astimezone(IST)
     cutoff=(local.date() if local.time()>=dt.time(16) else local.date()-dt.timedelta(days=1)).isoformat()
     batch=batch or max(1,min(100,int(os.getenv('FORWARD_VERIFY_BATCH_SIZE','60'))))
@@ -282,6 +290,11 @@ def verify_adaptive(history=source_history,get_time=clock,batch=None):
             if later.empty:
                 attempt('verify',symbol,anchor,'pending','Next completed bar unavailable',get_time());continue
             first=later.iloc[0]; price=float(first.Close); session=first.session
+            if calendar is not None:
+                expected=next((day for day in calendar if anchor<day<=cutoff),None)
+                if anchor not in calendar or not expected or session!=expected:
+                    attempt('verify',symbol,anchor,'pending','Benchmark or matching target session missing',get_time())
+                    continue
             reason=None
             if not math.isfinite(price) or price<=0:raise ValueError('Invalid outcome price')
             original=d[d.session==anchor]
@@ -295,6 +308,10 @@ def verify_adaptive(history=source_history,get_time=clock,batch=None):
             with closing(connect()) as c,c:
                 count=c.execute('INSERT OR IGNORE INTO adaptive_outcomes VALUES(?,?,?,?,?,?,?,?)',
                    (symbol,anchor,stamp(get_time()),session,price,actual,int(actual==r['direction']) if actual else None,reason)).rowcount
+                if count and actual and calendar is not None:
+                    entry=pd.to_numeric(first.get('Open',0),errors='coerce')
+                    if pd.notna(entry) and math.isfinite(entry) and entry>0:
+                        c.execute('INSERT OR IGNORE INTO fp_open34 VALUES(?,?,?)',(symbol,anchor,entry))
             verified+=count if actual else 0;invalid+=count if reason else 0
             attempt('verify',symbol,anchor,'excluded' if reason else 'verified',reason or '',get_time())
         except Exception as exc:attempt('verify',symbol,anchor,'unavailable',exc,get_time());log.warning('Verification %s: %s',symbol,exc)

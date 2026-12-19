@@ -38,13 +38,16 @@ function Brief({stock,data,d,hi=false,intent='overview'}){
  const daily=d?.research?.stocks?.find(eq),session=d?.session?.rows?.find(eq),f=session?.forecast,price=data?.prices?.find(eq)
  const fresh=f&&Date.parse(f.asof)<=now&&Date.parse(f.expires)>now
  const p=daily?.horizons?.[1],day=d?.research?.anchor
- const news=session?.news?.length?session.news:daily?.headlines||[]
+ const recent=(data?.news||[]).filter(n=>n.symbols?.includes(stock.symbol)&&Date.parse(n.published)<=now&&now-Date.parse(n.published)<72*3600000)
+ const news=recent.length?recent:session?.news?.length?session.news:daily?.headlines||[]
  const active=daily?.pending&&Date.parse(day+'T15:30:00+05:30')<=now&&now-Date.parse(day+'T15:30:00+05:30')<4*86400000
  return <div className="detail"><h3>{stock.name} · {stock.symbol}</h3>
  <small>{stock.sector||'Sector unavailable'} · {price?money(price.close)+' · '+price.session:daily?money(daily.close)+' · '+day:'Daily price unavailable'}</small>
  {intent==='news'&&<p>{hi?'Neeche company se judi headlines hain.':'Matched headlines are shown below.'}</p>}
  {intent==='risk'&&<p>{hi?'Risk ka estimate purane returns par hai.':'Risk uses the spread of prior remaining-session returns.'}</p>}
  {intent==='accuracy'&&<p>{hi?'Daily model ke sabhi verified results':'All verified daily outcomes'} · {d?.verified||0} · {pct(d?.accuracy)}</p>}
+  {daily?.technical?.volatility!=null&&<p>20-session daily volatility · {pct(daily.technical.volatility)} · {daily.technical.range20||'Range unavailable'}</p>}
+ {daily?.technical?.walk&&<p>Historical price test · {pct(daily.technical.walk.accuracy)} correct across {daily.technical.walk.n} samples. Live accuracy is tracked separately.</p>}
  <h3>Intraday · {fresh?signal(f.probs):'No signal'}</h3>
  {fresh?<p>{date(f.asof)} IST · {money(f.price)} · ↑ {pct(f.probs.up)} · → {pct(f.probs.side)} · ↓ {pct(f.probs.down)} · {f.risk} risk · {f.model}</p>:<p>{hi?'Is stock ka fresh intraday forecast abhi nahi hai.':session?'No fresh eligible bar or insufficient history.':'Outside this intraday watchlist.'}</p>}
  <h3>{hi?'Agla session':'Next session'} · {active?signal(p):'No signal'}</h3>

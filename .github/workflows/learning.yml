@@ -40,5 +40,6 @@ jobs:
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
           ENABLE_FINBERT: ${{ vars.ENABLE_FINBERT }}
+          DAILY_PRIORITY: ${{ vars.DAILY_PRIORITY }}
           AUTO_LEARNING: 'true'
           OPENBLAS_NUM_THREADS: '1'

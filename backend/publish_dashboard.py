@@ -37,4 +37,12 @@ if __name__=='__main__':
         token=os.environ['FP_TOKEN']
         _,state=load(HfApi(token=token),os.environ['HF_DATASET'],token)
         export(folder,state.get('view'))
-        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 3.3 dashboard')
+        import audit34
+        catalogue=json.loads((folder/'snapshot.json').read_text(encoding='utf8'))['overview']['catalogue']
+        try:
+            fallback=audit34.rss_cache(catalogue,dt.datetime.now(dt.timezone.utc))
+        except Exception as exc:
+            print('RSS fallback unavailable',type(exc).__name__)
+            fallback={'news':[],'checked':[]}
+        (folder/'rss34.json').write_text(json.dumps(fallback),encoding='utf8')
+        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 3.4 dashboard')

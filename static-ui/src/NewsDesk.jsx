@@ -91,7 +91,22 @@ export default function NewsDesk({data,d}){
    const at=Date.now(),rows=fromWeb(await res.json(),stock,companies).filter(n=>age(n,at)>=0&&age(n,at)<=72)
    if(request.current!==control)return
    T(at);E(rows);M(rows.length?'Web check complete · '+fmt(at):'No recent web matches. Saved headlines remain available.')
-  }catch{if(request.current===control)M('Web feed unavailable. Showing saved results and any earlier web matches.')}
+  }catch{
+   if(request.current!==control)return
+   clearTimeout(timer)
+   M('Web feed unavailable. Checking scheduled RSS…')
+   try{
+    const res=await fetch('./rss34.json',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+    if(!res.ok)throw Error()
+    const backup=await res.json()
+    if(request.current!==control)return
+    const items=backup.news.filter(r=>r.symbols.includes(stock.id)&&age(r,Date.now())>=0&&age(r,Date.now())<=72)
+    if(items.length){
+     E(prev=>[...prev,...items]);T(Date.now())
+     M('Web feed unavailable. Scheduled RSS · '+fmt(backup.at)+' · '+items.length+' matches before deduplication.')
+    }else M('Web feed unavailable. No additional RSS matches. Showing saved headlines.')
+   }catch{if(request.current===control)M('Web feed unavailable. Showing saved results and any earlier web matches.')}
+  }
   finally{clearTimeout(timer);if(request.current===control)B(false)}
  }
  const articles=useMemo(()=>{

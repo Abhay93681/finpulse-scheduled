@@ -11,6 +11,7 @@ import numpy as np
 def init():
     with closing(connect()) as c,c:
         c.executescript("""
+        CREATE TABLE IF NOT EXISTS fp_open34(symbol TEXT,anchor TEXT,entry REAL,PRIMARY KEY(symbol,anchor));
         CREATE TABLE IF NOT EXISTS fp_index(symbol TEXT PRIMARY KEY,tier INTEGER,sector TEXT);
         CREATE TABLE IF NOT EXISTS fp_research(symbol TEXT,anchor TEXT,technical TEXT,PRIMARY KEY(symbol,anchor));
         CREATE TABLE IF NOT EXISTS fp_long(symbol TEXT,anchor TEXT,h INTEGER,created TEXT,close REAL,probs TEXT,PRIMARY KEY(symbol,anchor,h));
@@ -51,11 +52,18 @@ def select(day):
           WHERE f.anchor IS NULL AND (r.attempted IS NULL OR r.attempted<>?)
           ORDER BY r.attempted IS NOT NULL,r.attempted,u.symbol""",(day,day)).fetchall()
         used=c.execute('SELECT count(*) FROM fp_rotation WHERE attempted=?',(day,)).fetchone()[0]
-    preferred=set(a.ALIASES)
+    from intelligence32 import SECTOR
+    focus=[s.strip().upper().removesuffix(".NS")+".NS" for s in os.getenv("DAILY_PRIORITY","").split(",") if s.strip()][:20]
+    preferred=set(a.ALIASES)|set(focus)|{"ITC.NS","TMPV.NS","TMCV.NS","LT.NS","NTPC.NS"}
+    rows=sorted(rows,key=lambda r: (r["symbol"] not in focus,r["symbol"] not in preferred))
+    if not any(r["tier"] in (50,500) for r in rows):
+        core=[r for r in rows if r["symbol"] in preferred or r["symbol"][:-3] in SECTOR]
+        other=[r for r in rows if r not in core]
+        return (core[:90]+other[:30]+core[90:]+other[30:])[:max(0,120-used)]
     first=[r for r in rows if r['tier']==50 or r['symbol'] in preferred]
     middle=[r for r in rows if r['tier']==500 and r['symbol'] not in preferred]
     rest=[r for r in rows if r['tier']==999 and r['symbol'] not in preferred]
-    return (first[:55]+middle[:40]+rest[:25]+first[55:]+middle[40:]+rest[25:])[:max(0,120-used)]
+    return (first[:85]+middle[:20]+rest[:15]+first[85:]+middle[20:]+rest[15:])[:max(0,120-used)]
 
 def aliases(symbol,name):
     if symbol=='ITC.NS':return ['ITC','ITC Limited']
@@ -173,7 +181,7 @@ def run(day):
     try:
         dates=list(a.clean_bars(hist('^NSEI'),day).session)
     except Exception:print('Benchmark unavailable, longer horizon checks deferred')
-    print(a.verify_adaptive(history=hist,batch=240))
+    print(a.verify_adaptive(history=hist,batch=240,calendar=dates))
     if dates:
         with closing(connect()) as c,c:
             pending=c.execute("""SELECT f.* FROM fp_long f LEFT JOIN fp_results o USING(symbol,anchor,h)
@@ -232,4 +240,5 @@ def snapshot(c,state):
         if anchor and (a.clock().astimezone(a.IST).date()-dt.date.fromisoformat(anchor)).days<=4:
             state[k]=sorted([dict(symbol=s,close=r['close'],probs=r['horizons'][1]) for s,r in latest.items()
               if r['pending'] and a.winner(r['horizons'][1])==k],key=lambda r:r['probs'][k],reverse=True)[:5]
-    return dict(anchor=anchor,run=json.loads(run[0]) if run else {},stocks=list(latest.values()),report=report,errors=errors)
+    import audit34
+    return dict(audit=audit34.summary(c),anchor=anchor,run=json.loads(run[0]) if run else {},stocks=list(latest.values()),report=report,errors=errors)
