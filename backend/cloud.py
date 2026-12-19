@@ -43,10 +43,10 @@ def batch():
         with closing(sqlite3.connect(saved)) as src,closing(core.connect()) as dst:src.backup(dst)
         saved.unlink()
     a.init_adaptive()
-    for fn in [market.refresh_universe,data.collect_prices,data.collect_news,collect_company_news]:
+    for fn in [market.refresh_universe,data.collect_prices,data.collect_news]:
         data.run_job(fn)
-    for _ in range(2):print(a.verify_adaptive(batch=60),flush=True)
-    for _ in range(2):print(a.record_adaptive(batch=30),flush=True)
+    import v3
+    v3.run(local.date().isoformat())
     with closing(core.connect()) as c,c:
         c.execute("DELETE FROM news WHERE fetched<?",(a.stamp(a.clock()-dt.timedelta(days=10)),))
         c.execute("INSERT INTO jobs(name,started,finished,status,detail) VALUES(?,?,?,?,?)",

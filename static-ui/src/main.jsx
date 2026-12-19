@@ -14,7 +14,7 @@ async function request(url){
  const u=new URL(url,location.origin),q=u.searchParams,symbol=q.get('symbol'),filter=(q.get('q')||'').toLowerCase()
  const rows=cached.adaptive.rows.filter(r=>r.symbol.toLowerCase().includes(filter)||r.anchor.includes(filter))
  const offset=Number(q.get('offset')||0),limit=Number(q.get('limit')||50)
- const result={'/api/system/status':{jobs:[{id:1,name:'scheduled_run',status:'success',finished:cached.last}]},'/api/data/overview':cached.overview,'/api/data/history':{symbol,rows:cached.history[symbol]||[]},'/api/learning/adaptive':{...cached.adaptive,rows:rows.slice(offset,offset+limit),matching:rows.length},'/api/predictions/forward':{rows:[]}}[u.pathname]
+ const result={'/api/system/status':{jobs:[{id:1,name:'scheduled_run',status:'success',finished:cached.last}]},'/api/data/overview':cached.overview,'/api/data/history':{symbol,rows:cached.history[symbol]||[]},'/api/learning/adaptive':{...cached.adaptive,research:cached.research,rows:rows.slice(offset,offset+limit),matching:rows.length},'/api/predictions/forward':{rows:[]}}[u.pathname]
  return {ok:true,json:async()=>result}
 }
 function useFeed(path,interval=30000){
@@ -45,8 +45,8 @@ function useFeed(path,interval=30000){
 }
 const money=n=>n==null?'—':'₹'+n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
 const ticker=s=>s?.replace(/\.(NS|BO)$/,'')
-const nav=['Overview','Markets','Predictions','News','Learning lab','System']
-const icons=[LayoutDashboard,ChartCandlestick,ChartNoAxesCombined,Newspaper,FlaskConical,Server]
+const nav=['Overview','Markets','Predictions','Stock research','News','Learning lab','System']
+const icons=[LayoutDashboard,ChartCandlestick,ChartNoAxesCombined,Bot,Newspaper,FlaskConical,Server]
 function Refresh(){
  const [busy,B]=useState(false),[message,M]=useState('')
  async function refresh(){
@@ -95,8 +95,44 @@ function Ranks({d}){
  <small className="coverage">Latest batch · {d?.today_count??"—"} recorded / {d?.universe??"—"} catalogued · {d?.today_unavailable??"—"} unavailable</small><section className="pair">{['up','down'].map((k,i)=>{const Icon=i?ArrowDownRight:ArrowUpRight;return <article key={k} className={i?'negative':'positive'}><h3><Icon/>Top 5 {i?'downward':'upward'} estimates</h3>
  {d?.[k]?.map(r=><div className="rank" key={r.symbol}><b>{ticker(r.symbol)}</b><small>{money(r.close)}</small><div><i style={{width:pct(r.probs[k])}}/></div><strong>{pct(r.probs[k])}</strong></div>)}
  {!d?.[k]?.length&&<p>No pending estimates for this session.</p>}</article>})}</section>
- <small className="note">Ranked by estimated chance of a move beyond ±0.5%. The same stock can appear on both lists. Estimates are experimental.</small></>
+ <small className="note">Ranked by estimated chance of a move beyond ±0.5%. Only the leading direction qualifies. Estimates are experimental.</small></>
 }
+function Research({d}){
+ const research=d?.research
+ const [term,setTerm]=useState(''),[sector,setSector]=useState(''),[h,H]=useState(1),[selected,S]=useState(''),[question,Q]=useState('Outlook')
+ if(!research?.stocks?.length)return <article>Waiting for the first forecast snapshot.</article>
+ const {stocks,run,anchor,report}=research
+ const sectors=[...new Set(stocks.map(s=>s.sector).filter(Boolean))].sort()
+ const fields=stocks.filter(s=>(!sector||s.sector===sector)&&(s.symbol+' '+(s.name||'')).toLowerCase().includes(term.trim().toLowerCase()))
+ const sorted=fields.sort((a,b)=>(b.horizons[h]?.up||0)-(a.horizons[h]?.up||0))
+ const stock=sorted.find(s=>s.symbol===selected)||sorted[0]
+ const p=stock?.horizons[h],t=stock?.technical||{}
+ const order=p?Object.keys(p).sort((a,b)=>p[b]-p[a]):[]
+ const diff=p?p[order[0]]-p[order[1]]:0
+ const matched=stocks.filter(s=>s.matched).length
+ const fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—'
+ const lines=stock?{
+ Outlook:p?'The model ranks '+order[0]+' first at '+pct(p[order[0]])+'. The gap to '+order[1]+' is '+fmt(diff*100,1)+' percentage points. '+(diff<.1?'The two leading estimates are close.':''):'No forecast recorded for this horizon.',
+ News:stock.matched?stock.counts.positive+' positive, '+stock.counts.negative+' negative and '+stock.counts.uncertain+' uncertain headline matches. '+(h===1&&stock.model==='adaptive-v1'?'This model uses news features.':'The displayed model uses prices and technical data only.'):'No company headlines matched. News may be missing.',
+ Risk:'20-session daily volatility: '+pct(t.volatility)+'. '+(report[h]?'Verified outcomes for this horizon: '+report[h].verified+'.':'Verified next-session outcomes: '+d.verified+'.')+' Model estimates can be wrong.'
+ }:{}
+ return <><article><div className="between"><h2>Stock research</h2><small>Close of {anchor} · {stocks.length} companies</small></div>
+ <p>{matched} companies with news · {run.feeds??'—'} successful company feeds · {run.method||'Earlier batch'} · Index lists: {run.index||'unavailable'}</p>
+ <div className="tools"><input aria-label="Search batch" placeholder="Company or ticker" value={term} onChange={e=>{setTerm(e.target.value);S('')}}/><select aria-label="Industry" value={sector} onChange={e=>{setSector(e.target.value);S('')}}><option value="">All industries</option>{sectors.map(k=><option key={k}>{k}</option>)}</select><div className="range">{[1,5,20].map(k=><button key={k} aria-pressed={h===k} onClick={()=>H(k)}>{k} session{k===1?'':'s'}</button>)}</div></div>
+ <p>Change from the anchor close over {h} trading session{h===1?'':'s'}. Up above +0.5%, down below −0.5%, otherwise sideways. Estimates are experimental.</p>
+ {h!==1&&<p>{report[h].verified} verified · {report[h].excluded} excluded · Accuracy {pct(report[h].accuracy)} · Technical model</p>}
+ <div className="labgrid"><div className="scroll shortlist">{sorted.map(s=><button key={s.symbol} aria-pressed={stock===s} onClick={()=>S(s.symbol)}><b>{ticker(s.symbol)}</b><small>Up {pct(s.horizons[h]?.up)}</small></button>)}{!stock&&<p>No match in this batch. Clear filters or check a future batch.</p>}</div>
+ {stock&&<div className="detail"><div className="between"><h2>{stock.name||stock.symbol}</h2><strong>{money(stock.close)}</strong></div><p>{stock.symbol} · {stock.sector||'Industry unavailable'} · {h===1?stock.model:'Technical model'}</p>
+ {p&&<div className="prob">{['up','side','down'].map(k=><div key={k} className={k==='up'?'positive':k==='down'?'negative':''}>{k} <b>{pct(p[k])}</b><div><i style={{width:pct(p[k])}}/></div></div>)}</div>}
+ <div className="tools">{['Outlook','News','Risk'].map(k=><button key={k} aria-pressed={question===k} onClick={()=>Q(k)}>{k}</button>)}</div>
+ <p role="status">{lines[question]}</p>
+ <small>RSI 14 · {fmt(t.rsi,1)} &nbsp; MACD / price · {pct(t.macd)} &nbsp; Volume / 20-day average · {fmt(t.volume)}×</small>
+ {stock.headlines.map(n=><div className="headline" key={n.url}><a href={n.url} target="_blank" rel="noreferrer">{n.title}</a><small>{n.label} · {n.method} · {n.published}</small></div>)}</div>}</div></article>
+ <article><h2>Industry outlook</h2><p>Average estimated upward probability among sampled stocks with an industry label. {h} session horizon.</p>
+ {sectors.map(k=>{const values=stocks.filter(s=>s.sector===k&&s.horizons[h]).map(s=>s.horizons[h].up);return values.length?<div className="between sector" key={k}><button onClick={()=>{setTerm('');S('');setSector(k);window.scrollTo(0,0)}}>{k}</button><small>{values.length} stocks · {pct(values.reduce((a,b)=>a+b,0)/values.length)}</small></div>:null})}{!sectors.length&&<p>Industry data unavailable in this batch.</p>}</article></>
+}
+function Mistakes({d}){const rows=d?.research?.errors||[];return <article><h2>Recent missed forecasts</h2>{rows.length?<div className="scroll"><table><thead><tr>{['Ticker','Forecast date','Predicted','Observed','Move','Session'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.symbol+r.anchor}><td>{r.symbol}</td><td>{r.anchor}</td><td>{r.direction}</td><td>{r.actual_direction}</td><td>{r.move}%</td><td>{r.session}</td></tr>)}</tbody></table></div>:<p>No verified misses recorded yet.</p>}</article>}
+
 function App(){
  const [page,P]=useState('Overview'),[theme,T]=useState(()=>localStorage.getItem('fp-theme')||'dark'),[collapsed,C]=useState(false),[open,O]=useState(false)
  const [d,ae]=useFeed('/api/learning/adaptive?limit=1',30000),[s,error]=useFeed('/api/system/status',15000),[data,de]=useFeed('/api/data/overview')
@@ -104,18 +140,19 @@ function App(){
  function go(n){P(n);O(false);window.scrollTo(0,0)}
  return <div className={'shell '+(collapsed?'collapsed ':'')+(open?'open':'')}>
  {open&&<button aria-label="Close menu" className="scrim" onClick={()=>O(false)}/>}
- <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>AI</em></span></div>
+ <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>3.0</em></span></div>
  <nav>{nav.map((n,i)=>{const Icon=icons[i];return <React.Fragment key={n}>{[0,3,6].includes(i)&&<small>{i===0?'Workspace':i===3?'Research':'Tools'}</small>}<button title={n} aria-label={n} aria-current={page===n?'page':undefined} onClick={()=>go(n)}><Icon/><span>{n}</span></button></React.Fragment>})}</nav>
  <button className="worker" onClick={()=>go('System')} title="Worker status"><i className={s?.worker_online&&!error?'online':''}/><span>{error?'API unavailable':!s?'Connecting…':'Scheduled runs'}</span></button></aside>
  <main><header><button className="desktop" aria-label="Toggle sidebar" onClick={()=>C(!collapsed)}><PanelLeft/></button><button className="mobile" aria-label="Open navigation" onClick={()=>O(true)}><Menu/></button><h1>{page}</h1><Refresh/><button aria-label="Switch theme" onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button></header><p>Last scheduled batch · {s?.jobs?.[0]?.finished?new Date(s.jobs[0].finished).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Loading…'}</p>
  {(error||de||ae)&&<p role="alert">Data connection failed. Check the API and refresh. Saved values may be stale.</p>}
  {page==='Overview'&&<Overview data={data} d={d} go={go}/>}
+ {page==='Stock research'&&<Research d={d}/>}
  {page==='Markets'&&<><Market data={data}/></>}
  {page==='Predictions'&&<><Ranks d={d}/><ForwardHistory/></>}
  {page==='News'&&<><article><h2>Financial headlines</h2>{data?.news?.map(n=><p key={n.url}>{n.title} · {n.published}</p>)}</article></>}
  {page==='AI Assistant'&&<><StockAssistant/></>}
  {page==='Mutual funds'&&<Funds/>}
- {page==='Learning lab'&&<><ForwardHistory/><Ranks d={d}/></>}
+ {page==='Learning lab'&&<><ForwardHistory/><Mistakes d={d}/><Ranks d={d}/></>}
  {page==='Optimization'&&<Optimization/>}
  {page==='System'&&<article><h2>Batch history · UTC</h2><p>Last batch · {s?.jobs?.find(j=>j.name==='scheduled_run')?.finished||'Waiting for first snapshot'}</p>{s?.jobs?.map(j=><div className="headline" key={j.id}><b>{j.name} · {j.status}</b><p>{j.detail}</p><small>{j.finished}</small></div>)}</article>}
  <footer>FinPulse AI Pro · Experimental research · Weekday snapshots · On-demand changes are temporary</footer></main></div>
@@ -154,7 +191,7 @@ function ForwardHistory(){
  <p>Shadow comparison: {l?.challenger?.rows??0}/{l?.min_shadow??100} paired outcomes · {l?.shadow_sessions??0}/{l?.min_shadow_sessions??10} sessions. The challenger must improve log loss by 2% and not reduce overall or balanced directional accuracy before experimental deployment.</p>
  <div className="scroll"><table><thead><tr><th>Forward model</th><th>Paired accuracy</th><th>Balanced accuracy</th><th>Log loss (lower is better)</th></tr></thead><tbody><tr><td>Price baseline</td><td>{pct(l?.price?.accuracy)}</td><td>{pct(l?.price?.balanced_accuracy)}</td><td>{l?.price?.log_loss?.toFixed(4)??'—'}</td></tr><tr><td>Price + news adaptive</td><td>{pct(l?.challenger?.accuracy)}</td><td>{pct(l?.challenger?.balanced_accuracy)}</td><td>{l?.challenger?.log_loss?.toFixed(4)??'—'}</td></tr></tbody></table></div>
  <h3>Accuracy by direction</h3><div className="scroll"><table><thead><tr><th>Direction</th><th>Verified predictions</th><th>Correct</th><th>Precision</th><th>Recall</th></tr></thead><tbody>{['up','down','side'].map(k=><tr key={k}><td>{k}</td><td>{d?.by_direction?.[k]?.predictions??'—'}</td><td>{d?.by_direction?.[k]?.correct??'—'}</td><td>{pct(d?.by_direction?.[k]?.precision)}</td><td>{pct(d?.by_direction?.[k]?.recall)}</td></tr>)}</tbody></table></div><p>Last verified: {l?.last_verified||'None'}. The forecast snapshots are immutable; only actual completed outcomes enter training. No guaranteed improvement.</p>
- </article><article><h2>Forecast ledger · latest 1,000</h2><p>Weekday batch · up to 60 new forecasts per run. Rotating market catalogue; daily close forecast and subsequent observed close verification.</p>
+ </article><article><h2>Forecast ledger · latest 1,000</h2><p>Weekday batch · up to 120 stock attempts per weekday. Rotating market catalogue; daily close forecast and subsequent observed close verification.</p>
  <div className="tools"><input placeholder="Filter ticker or anchor date" value={query} onChange={ev=>{Q(ev.target.value);O(0)}}/><button onClick={()=>O(Math.max(0,offset-50))} disabled={!offset}>Previous</button><button onClick={()=>O(offset+50)} disabled={!d||offset+50>=d.matching}>Next</button><span>{d?.matching??0} matching forecasts</span></div>
  <div className="scroll"><table><thead><tr>{['Stock / anchor','Forecast','Close','News','Model','Actual result'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{d?.rows?.map(r=><tr key={r.symbol+r.anchor}><td>{r.symbol}<br/>{r.anchor}</td><td>{r.direction} · {pct(r.probs[r.direction])}</td><td>₹{r.close.toFixed(2)}</td><td>{r.news_count} matches ({r.news_counts.positive}+ / {r.news_counts.negative}−){!r.news_available?' · feed stale/unavailable':''}</td><td>{r.model}</td><td>{r.reason?'Excluded: '+r.reason:r.correct==null?'Pending':(r.correct?'Correct':'Incorrect')+' · '+r.actual_direction+' · '+r.actual_session}</td></tr>)}</tbody></table></div>
  {!d?.rows?.length&&<p>No new forecasts yet; background writer runs after 16:00 IST on weekdays.</p>}</article>

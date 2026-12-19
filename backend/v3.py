@@ -1,0 +1,226 @@
+"""Scheduled research extensions. No changes to historical forecast rows."""
+import datetime as dt
+import csv,io,json,math,os,re,time
+from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+from core import connect,now
+import adaptive_learning as a
+import pandas as pd
+import numpy as np
+
+def init():
+    with closing(connect()) as c,c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS fp_index(symbol TEXT PRIMARY KEY,tier INTEGER,sector TEXT);
+        CREATE TABLE IF NOT EXISTS fp_research(symbol TEXT,anchor TEXT,technical TEXT,PRIMARY KEY(symbol,anchor));
+        CREATE TABLE IF NOT EXISTS fp_long(symbol TEXT,anchor TEXT,h INTEGER,created TEXT,close REAL,probs TEXT,PRIMARY KEY(symbol,anchor,h));
+        CREATE TABLE IF NOT EXISTS fp_results(symbol TEXT,anchor TEXT,h INTEGER,session TEXT,actual TEXT,price REAL,PRIMARY KEY(symbol,anchor,h));
+        CREATE TABLE IF NOT EXISTS fp_calendar(day TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS fp_runs(day TEXT PRIMARY KEY,payload TEXT);
+        CREATE TABLE IF NOT EXISTS fp_rotation(symbol TEXT PRIMARY KEY,attempted TEXT);
+        CREATE INDEX IF NOT EXISTS fp_previous ON adaptive_forecasts(symbol,anchor);
+        """)
+        for table in ['fp_long','fp_results','fp_research']:
+            for op in ['UPDATE','DELETE']:
+                c.execute(f"CREATE TRIGGER IF NOT EXISTS lock_{table}_{op} BEFORE {op} ON {table} BEGIN SELECT RAISE(ABORT,'immutable research'); END")
+
+def indices():
+    import requests
+    members={}
+    for n in (500,50):
+        try:
+            url=f'https://www.niftyindices.com/IndexConstituent/ind_nifty{n}list.csv'
+            r=requests.get(url,timeout=9);r.raise_for_status()
+            rows=list(csv.DictReader(io.StringIO(r.content.decode('utf-8-sig'))))
+            if len(rows)<n*.9:raise ValueError('Incomplete constituents')
+            for row in rows:
+                members[row['Symbol'].strip()+'.NS']=(n,row['Industry'].strip())
+        except Exception as e:print('Index feed',n,type(e).__name__)
+    if len(members)>=450 and sum(v[0]==50 for v in members.values())>=45:
+        with closing(connect()) as c,c:
+            c.execute('DELETE FROM fp_index')
+            c.executemany('INSERT INTO fp_index VALUES(?,?,?)',[(k,*v) for k,v in members.items()])
+        return 'updated'
+    return 'cached or unavailable'
+
+def select(day):
+    with closing(connect()) as c:
+        rows=c.execute("""SELECT u.symbol,u.name,coalesce(i.tier,999) tier,i.sector FROM market_universe u
+          LEFT JOIN fp_index i USING(symbol) LEFT JOIN fp_rotation r USING(symbol)
+          LEFT JOIN adaptive_forecasts f ON f.symbol=u.symbol AND f.anchor=?
+          WHERE f.anchor IS NULL AND (r.attempted IS NULL OR r.attempted<>?)
+          ORDER BY r.attempted IS NOT NULL,r.attempted,u.symbol""",(day,day)).fetchall()
+        used=c.execute('SELECT count(*) FROM fp_rotation WHERE attempted=?',(day,)).fetchone()[0]
+    preferred=set(a.ALIASES)
+    first=[r for r in rows if r['tier']==50 or r['symbol'] in preferred]
+    middle=[r for r in rows if r['tier']==500 and r['symbol'] not in preferred]
+    rest=[r for r in rows if r['tier']==999 and r['symbol'] not in preferred]
+    return (first[:55]+middle[:40]+rest[:25]+first[55:]+middle[40:]+rest[25:])[:max(0,120-used)]
+
+def aliases(symbol,name):
+    base=re.sub(r'\b(limited|ltd|private|incorporated)\b','',name or '',flags=re.I).strip(' .')
+    names=list(a.ALIASES.get(symbol,[]))
+    if len(base)>=4:names.append(base)
+    t=symbol.split('.')[0]
+    if len(t)>=5 and t not in ('INDIA','POWER','VALUE','GREEN','FIRST','UNION','INDIAN','CENTRAL','ORIENT','CAPITAL','GLOBAL'):names.append(t)
+    return list(dict.fromkeys(names))
+
+def articles(row):
+    import requests,feedparser
+    names=aliases(row['symbol'],row['name'])
+    if not names:return [],False
+    q='('+' OR '.join('"'+x+'"' for x in names[:3])+') (stock OR shares OR results) when:2d'
+    try:
+        r=requests.get('https://news.google.com/rss/search',params={'q':q,'hl':'en-IN','gl':'IN','ceid':'IN:en'},timeout=7)
+        r.raise_for_status()
+        feed=feedparser.parse(r.content)
+        if not feed.entries and feed.bozo:return [],False
+        return [(x.link,x.title,x.get('published',''),now()) for x in feed.entries[:12] if x.get('link','').startswith('https://') and x.get('title')],True
+    except Exception:return [],False
+
+def gather(rows):
+    with ThreadPoolExecutor(max_workers=3) as pool:results=list(pool.map(articles,rows))
+    records=[r for items,ok in results for r in items]
+    with closing(connect()) as c,c:
+        c.executemany('INSERT OR IGNORE INTO news(url,title,published,fetched) VALUES(?,?,?,?)',records)
+    method='Headline rules'
+    if records and os.getenv('ENABLE_FINBERT','false').lower()=='true':
+        try:
+            from transformers import pipeline
+            classifier=pipeline('text-classification',model='ProsusAI/finbert',device=-1)
+            titles=list(dict.fromkeys(r[1] for r in records))[:180]
+            labels=classifier(titles,truncation=True,max_length=128,batch_size=8)
+            with closing(connect()) as c,c:
+                c.executemany('UPDATE news SET sentiment=?,score=? WHERE title=?',[(l['label'],float(l['score']),t) for t,l in zip(titles,labels)])
+            method='FinBERT + rules'
+        except Exception as e:print('FinBERT unavailable',type(e).__name__)
+    return {r['symbol'] for r,(_,ok) in zip(rows,results) if ok},method
+
+def indicators(d):
+    p=d['Adj Close'] if 'Adj Close' in d else d.Close
+    r=p.pct_change(fill_method=None)
+    change=p.diff()
+    gain=change.clip(lower=0).rolling(14).mean()
+    loss=(-change.clip(upper=0)).rolling(14).mean()
+    vol=d.get('Volume',pd.Series(0.,index=p.index))
+    return pd.DataFrame(dict(r1=r,r5=p.pct_change(5,fill_method=None),r20=p.pct_change(20,fill_method=None),
+       rsi=(100*gain/(gain+loss).replace(0,np.nan)).fillna(50),
+       macd=(p.ewm(span=12,adjust=False).mean()-p.ewm(span=26,adjust=False).mean())/p,
+       volume=(vol/vol.rolling(20).mean().replace(0,np.nan)).fillna(1),volatility=r.rolling(20).std())).replace([np.inf,-np.inf],np.nan)
+
+def research(d):
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.pipeline import make_pipeline
+    x=indicators(d)
+    if not np.isfinite(x.iloc[-1]).all():return {},{}
+    p=d['Adj Close'] if 'Adj Close' in d else d.Close
+    forecasts={}
+    for h in (5,20):
+        target=(p.shift(-h)/p-1).replace([np.inf,-np.inf],np.nan)
+        z=x.join(target.rename('y')).dropna()
+        labels=[a.CLASSES.index(a.direction(y)) for y in z.y]
+        if len(z)<150 or len(set(labels))<3:continue
+        model=make_pipeline(StandardScaler(),LogisticRegression(C=.07,max_iter=300))
+        model.fit(z[x.columns].to_numpy(),labels)
+        forecasts[h]=a.probability(model,x.iloc[-1].to_numpy())
+    return {k:float(v) for k,v in x.iloc[-1].items()},forecasts
+
+def save(c,s,anchor,created,d,info):
+    technical,forecasts=info
+    c.execute('INSERT OR IGNORE INTO fp_research VALUES(?,?,?)',(s,anchor,json.dumps(technical)))
+    c.executemany('INSERT OR IGNORE INTO fp_long VALUES(?,?,?,?,?,?)',[(s,anchor,h,created,float(d.iloc[-1].Close),json.dumps(p)) for h,p in forecasts.items()])
+    bars=[]
+    for _,r in d.tail(252).iterrows():
+        v=float(r.get('Volume',0))
+        bars.append((s,r.session,float(r.Close),v if math.isfinite(v) else 0,created))
+    c.executemany('INSERT OR REPLACE INTO prices VALUES(?,?,?,?,?)',bars)
+
+def settle(c,rows,dates,d):
+    for r in rows:
+        days=[s for s in dates if s>r['anchor']]
+        if len(days)<r['h']:continue
+        goal=days[r['h']-1]
+        span=d[(d.session>=r['anchor'])&(d.session<=goal)]
+        if span.empty or goal not in set(span.session):continue
+        bad=not math.isclose(float(span.iloc[0].Close),r['close'],rel_tol=.001) or span.iloc[0].session!=r['anchor']
+        bad=bad or any((span[k].iloc[1:].fillna(1)!=0).any() for k in ('Stock Splits','Dividends','Capital Gains') if k in span)
+        price=float(span.iloc[-1].Close)
+        c.execute('INSERT OR IGNORE INTO fp_results VALUES(?,?,?,?,?,?)',(r['symbol'],r['anchor'],r['h'],goal,None if bad else a.direction(price/r['close']-1),price))
+
+def run(day):
+    init()
+    mode=indices()
+    rows=select(day)
+    cache={}
+    deadline=time.monotonic()+950
+    def hist(s,**kw):
+        if s not in cache:
+            if time.monotonic()>deadline:raise TimeoutError('Batch time budget')
+            cache[s]=a.source_history(s,period='2y')
+            time.sleep(.25)
+        return cache[s]
+    dates=[]
+    try:
+        dates=list(a.clean_bars(hist('^NSEI'),day).session)
+    except Exception:print('Benchmark unavailable, longer horizon checks deferred')
+    print(a.verify_adaptive(history=hist,batch=240))
+    if dates:
+        with closing(connect()) as c,c:
+            pending=c.execute("""SELECT f.* FROM fp_long f LEFT JOIN fp_results o USING(symbol,anchor,h)
+             WHERE o.symbol IS NULL ORDER BY f.anchor""").fetchall()
+        due={}
+        for r in pending:
+            if r['anchor'] in dates and len(dates)-dates.index(r['anchor'])>r['h']:due.setdefault(r['symbol'],[]).append(r)
+        for s,group in due.items():
+            if time.monotonic()>deadline-400:break
+            try:
+                d=a.clean_bars(hist(s),day)
+                if not d.empty:
+                    with closing(connect()) as c,c:settle(c,group,dates,d)
+            except Exception as e:print('Long check deferred',s,type(e).__name__)
+    if not rows:return
+    ok,method=gather(rows)
+    def fetch(s,**kw):
+        if time.monotonic()>deadline:raise TimeoutError('Time limit')
+        with closing(connect()) as c,c:c.execute('INSERT OR REPLACE INTO fp_rotation VALUES(?,?)',(s,day))
+        return hist(s)
+    print(a.record_adaptive(history=fetch,selection=rows,feed_ok=ok))
+    with closing(connect()) as c,c:
+        c.execute('INSERT OR REPLACE INTO fp_runs VALUES(?,?)',(day,json.dumps(dict(index=mode,queries=len(rows),feeds=len(ok),method=method))))
+        c.execute("DELETE FROM prices WHERE session < date(?, '-400 days')",(day,))
+
+def snapshot(c,state):
+    anchor=state['anchor']
+    run=c.execute('SELECT payload FROM fp_runs WHERE day=?',(anchor,)).fetchone()
+    latest={}
+    for r in c.execute("""SELECT f.*,o.actual_direction,o.reason,u.name,i.sector,t.technical FROM adaptive_forecasts f
+        LEFT JOIN adaptive_outcomes o USING(symbol,anchor) LEFT JOIN market_universe u USING(symbol)
+        LEFT JOIN fp_index i USING(symbol) LEFT JOIN fp_research t USING(symbol,anchor)
+        WHERE f.anchor=?""",(anchor,)):
+        n=json.loads(r['news'])
+        headlines=[dict(title=h['title'],label=h['label'],method=h['method'],published=h['published'],url=h['url']) for h in n['headlines'] if h['url'].startswith('https://')][:4]
+        latest[r['symbol']]=dict(symbol=r['symbol'],name=r['name'],sector=r['sector'],close=r['close'],headlines=headlines,
+          matched=n['matched'],technical=json.loads(r['technical'] or '{}'),model=r['model'],counts=n['counts'],
+          horizons={1:json.loads(r['published_probs'])},created=r['created'],pending=r['actual_direction'] is None and not r['reason'])
+    for r in c.execute('SELECT * FROM fp_long WHERE anchor=?',(anchor,)):
+        if r['symbol'] in latest:latest[r['symbol']]['horizons'][r['h']]=json.loads(r['probs'])
+    report={}
+    for h in (5,20):
+        right=done=excluded=total=0
+        for r in c.execute('SELECT f.probs,o.actual,o.session FROM fp_long f LEFT JOIN fp_results o USING(symbol,anchor,h) WHERE h=?',(h,)):
+            total+=1
+            if r['actual']:
+                done+=1;right+=int(a.winner(json.loads(r['probs']))==r['actual'])
+            elif r['session']:excluded+=1
+        report[h]=dict(total=total,verified=done,excluded=excluded,accuracy=right/done if done else None)
+    errors=[dict(r) for r in c.execute("""SELECT f.symbol,f.anchor,f.direction,o.actual_direction,o.session,o.actual_close,
+      round((o.actual_close/f.close-1)*100,2) move FROM adaptive_forecasts f JOIN adaptive_outcomes o USING(symbol,anchor)
+      WHERE correct=0 ORDER BY o.verified DESC LIMIT 30""")]
+    # Sort only predictions with the named class as the most likely outcome.
+    for k in ('up','down'):
+        state[k]=[r for r in state[k] if r['direction']==k]
+        if anchor and (a.clock().astimezone(a.IST).date()-dt.date.fromisoformat(anchor)).days<=4:
+            state[k]=sorted([dict(symbol=s,close=r['close'],probs=r['horizons'][1]) for s,r in latest.items()
+              if r['pending'] and a.winner(r['horizons'][1])==k],key=lambda r:r['probs'][k],reverse=True)[:5]
+    return dict(anchor=anchor,run=json.loads(run[0]) if run else {},stocks=list(latest.values()),report=report,errors=errors)

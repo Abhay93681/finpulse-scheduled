@@ -121,6 +121,8 @@ def company_news(symbol,name,index):
     available,headlines=index
     normalized=re.sub(r'\b(limited|ltd|private)\b','',name or '',flags=re.I).strip(' .')
     aliases=ALIASES.get(symbol,[]) + ([normalized] if len(normalized)>=4 and normalized.upper()!=symbol.split('.')[0] else [])
+    from v3 import aliases as names
+    aliases=names(symbol,name)
     pattern=r'(?<!\w)(?:'+'|'.join(re.escape(a) for a in aliases)+r')(?!\w)' if aliases else None
     matched=[]; seen=set()
     for row in headlines:
@@ -197,7 +199,7 @@ def catalog(c):
       UNION ALL SELECT symbol,NULL FROM market_scores_v3
     ) GROUP BY symbol"""
 
-def record_adaptive(history=source_history, get_time=clock, batch=None):
+def record_adaptive(history=source_history, get_time=clock, batch=None,selection=None,feed_ok=None):
     start=get_time(); local=start.astimezone(IST); anchor=local.date().isoformat()
     if local.weekday()>=5 or local.time()<dt.time(16):
         return 'Waiting for same-day completed weekday close (16:00 IST)'
@@ -209,6 +211,7 @@ def record_adaptive(history=source_history, get_time=clock, batch=None):
          WHERE f.symbol IS NULL AND (a.attempted IS NULL OR a.attempted<?)
          ORDER BY a.attempted IS NOT NULL,a.attempted,(SELECT max(prev.anchor) FROM adaptive_forecasts prev WHERE prev.symbol=u.symbol),u.symbol LIMIT ?""",
          (anchor,anchor,stamp(start-dt.timedelta(minutes=30)),batch)).fetchall()
+    if selection is not None:rows=selection
     if not rows:return "0 new forecasts; no unrecorded eligible symbols in this batch"
     learner,report=training_state(start,fit=True)
     news=news_index(start)
@@ -222,17 +225,23 @@ def record_adaptive(history=source_history, get_time=clock, batch=None):
             fitted=fitted_price(d)
             if fitted is None:raise ValueError('Insufficient history or class diversity')
             technical,price=fitted; headlines=company_news(symbol,row['name'],news)
+            if feed_ok is not None:headlines["feed_available"]=symbol in feed_ok or news[0]
             x=feature_vector(technical,price,headlines)
             shadow=probability(learner,x) if learner is not None else None
             chosen=shadow if shadow and report['active'] else price
             model='adaptive-v1' if shadow and report['active'] else 'price-v1'
+            if selection is not None:
+                import v3
+                extra=v3.research(d)
             created=get_time()
             if created.astimezone(IST).date()!=local.date():break
             with closing(connect()) as c,c:
-                saved+=c.execute('INSERT OR IGNORE INTO adaptive_forecasts VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+                inserted=c.execute('INSERT OR IGNORE INTO adaptive_forecasts VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
                     (symbol,anchor,stamp(created),float(d.iloc[-1].Close),winner(chosen),
                      json.dumps(x),json.dumps(price),json.dumps(shadow) if shadow else None,
                      json.dumps(chosen),model,report['training_rows'] if learner is not None else 0,json.dumps(headlines))).rowcount
+                if inserted and selection is not None:v3.save(c,symbol,anchor,stamp(created),d,extra)
+                saved+=inserted
             attempt('record',symbol,anchor,'recorded','',created)
         except Exception as exc:
             failures+=1; attempt('record',symbol,anchor,'unavailable',exc,get_time());log.warning('Forecast %s: %s',symbol,exc)
