@@ -1,0 +1,16 @@
+.news33{display:grid;gap:18px;min-width:0}
+.news33 article,.news33 section,.news33 .between,.news33 .tools{min-width:0;margin:0;overflow-wrap:anywhere}
+.news33 h2{display:flex;align-items:center;gap:9px;margin:8px 0 14px}
+.news33 .tools{margin:8px 0;flex-wrap:wrap}
+.news33 .tools button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.newsform{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;margin:16px 0}
+.newsform label{min-width:0;color:var(--muted);font-size:13px}
+.newsform input{display:block;width:100%;margin-top:6px;color:var(--text);font-size:15px}
+.news33 .findnews{background:var(--brand);color:white}
+.story33{display:grid;gap:9px;border-top:1px solid var(--line);padding:17px 0}
+.story33 a{font-size:16px;font-weight:650;color:var(--text);line-height:1.55}
+.story33 a:hover{color:var(--accent)}
+.story33 button{padding:4px 9px;font-size:12px;margin:0 7px 4px 0}
+.tone33{display:inline-block;text-transform:capitalize;border-radius:6px;font-size:12px;font-weight:700;background:var(--soft);padding:4px 8px;margin-right:6px;color:var(--muted)}
+.tone33.positive{color:var(--up)}.tone33.negative{color:var(--down)}
+@media(max-width:720px){.newsform,.news33 .pair{grid-template-columns:minmax(0,1fr)}.news33{grid-template-columns:minmax(0,1fr)}}

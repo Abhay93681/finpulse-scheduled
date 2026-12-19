@@ -30,6 +30,7 @@ jobs:
         run: python backend/intraday.py
         env:
           ENABLE_FINBERT: ${{ vars.ENABLE_FINBERT }}
+          NEWS_PRIORITY: ${{ vars.NEWS_PRIORITY }}
           MF_SCHEMES: ${{ vars.MF_SCHEMES }}
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}

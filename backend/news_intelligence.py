@@ -7,6 +7,8 @@ def classify(title):
     if re.search(r'\b(not|denies|denied|rumour|may|could|expected|forecast|likely)\b',title,re.I):return 'uncertain'
     title=re.sub(r'\b(net profit|revenue|earnings|profit) (surges|rallies|climbs|grows|soars|increases|rises|jumps)\b','profit rises',title,flags=re.I)
     title=re.sub(r'\b(net profit|revenue|earnings|profit) (declines|slumps|slides|plunges|shrinks|dips|drops|falls)\b','profit falls',title,flags=re.I)
+    title=re.sub(r'\b(secures?|bags?|wins?|receives?) (?:[\w₹,.]+\s+){0,7}(?:contract|orders?|deal)\b','wins order',title,flags=re.I)
+    title=re.sub(r'\b(order cancelled|order cancellation|loses contract|revenue warning|credit downgrade|profit warning|penalty imposed|imposes penalty|loan default|cuts outlook)\b','cuts guidance',title,flags=re.I)
     p=bool(re.search(POS,title,re.I)); n=bool(re.search(NEG,title,re.I))
     return 'positive' if p and not n else 'negative' if n and not p else 'uncertain'
 

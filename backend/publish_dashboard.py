@@ -4,7 +4,7 @@ from contextlib import closing
 SPACE='abhay43/finpulse-dashboard'
 def export(folder,session=None):
     import core,adaptive_learning as a
-    import v3,intelligence32 as smart
+    import v3,news33
     v3.init()
     state=a.overview(limit=1000)
     with closing(core.connect()) as c:
@@ -14,13 +14,13 @@ def export(folder,session=None):
         for symbol, in c.execute('SELECT symbol FROM prices GROUP BY symbol ORDER BY max(session) DESC,symbol LIMIT 500'):
             histories[symbol]=[dict(r) for r in c.execute('SELECT session,close FROM prices WHERE symbol=? ORDER BY session DESC LIMIT 252',(symbol,))][::-1]
         prices=[dict(symbol=s,**r[-1]) for s,r in histories.items() if r]
-        news=[dict(r) for r in c.execute("SELECT title,url,published FROM news WHERE url LIKE 'https://%' ORDER BY fetched DESC LIMIT 2500")]
-        if session:
-            news=[dict(title=n['title'],url=n['url'],published=n['at']) for item in session.get('rows',[]) for n in item['news']]+news
-        news=smart.recent(news,dt.datetime.now(dt.timezone.utc))
+        news=[dict(r) for r in c.execute("SELECT title,url,published,sentiment,score FROM news WHERE url LIKE 'https://%' ORDER BY fetched DESC LIMIT 5000")]
+        now=dt.datetime.now(dt.timezone.utc)
+        news=news33.index(news,catalogue,session,now)
+        comparison=news33.table(c,now)
         last=c.execute("SELECT finished FROM jobs WHERE name='scheduled_run' ORDER BY id DESC LIMIT 1").fetchone()
     if not last:raise RuntimeError('Missing batch data')
-    result=dict(session=session,research=research,last=last[0],adaptive=state,history=histories,overview=dict(catalogue=catalogue,prices=prices,news=news))
+    result=dict(session=session,research=research,last=last[0],adaptive=state,history=histories,overview=dict(asof=now.isoformat(),comparison=comparison,catalogue=catalogue,prices=prices,news=news))
     (folder/'snapshot.json').write_text(json.dumps(result,allow_nan=False),encoding='utf8')
     (folder/'README.md').write_text('---\ntitle: FinPulse Dashboard\nsdk: static\napp_file: index.html\n---\nScheduled research dashboard.\n',encoding='utf8')
 if __name__=='__main__':
@@ -37,4 +37,4 @@ if __name__=='__main__':
         token=os.environ['FP_TOKEN']
         _,state=load(HfApi(token=token),os.environ['HF_DATASET'],token)
         export(folder,state.get('view'))
-        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 3.2 dashboard')
+        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 3.3 dashboard')

@@ -1,3 +1,4 @@
+import NewsDesk from './NewsDesk'
 import {Directory,Assistant,FundDesk,Quality,signal} from './Desk'
 import Session from './Session'
 import React,{useEffect,useState} from 'react'
@@ -142,7 +143,7 @@ function App(){
  function go(n){P(n);O(false);window.scrollTo(0,0)}
  return <div className={'shell '+(collapsed?'collapsed ':'')+(open?'open':'')}>
  {open&&<button aria-label="Close menu" className="scrim" onClick={()=>O(false)}/>}
- <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>3.2</em></span></div>
+ <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>3.3</em></span></div>
  <nav>{nav.map((n,i)=>{const Icon=icons[i];return <React.Fragment key={n}>{[0,4,7].includes(i)&&<small>{i===0?'Workspace':i===4?'Research':'Tools'}</small>}<button title={n} aria-label={n} aria-current={page===n?'page':undefined} onClick={()=>go(n)}><Icon/><span>{n}</span></button></React.Fragment>})}</nav>
  <button className="worker" onClick={()=>go('System')} title="Worker status"><i className={s?.worker_online&&!error?'online':''}/><span>{error?'API unavailable':!s?'Connecting…':'Scheduled runs'}</span></button></aside>
  <main><header><button className="desktop" aria-label="Toggle sidebar" onClick={()=>C(!collapsed)}><PanelLeft/></button><button className="mobile" aria-label="Open navigation" onClick={()=>O(true)}><Menu/></button><h1>{page}</h1><Refresh/><button aria-label="Switch theme" onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button></header><p>Last daily forecast batch · {s?.jobs?.[0]?.finished?new Date(s.jobs[0].finished).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Loading…'}</p>
@@ -153,7 +154,7 @@ function App(){
  {page==='Stock research'&&<Research d={d}/>}
  {page==='Markets'&&<><Directory data={data} d={d}/><Market data={data}/></>}
  {page==='Predictions'&&<><Ranks d={d}/><ForwardHistory/></>}
- {page==='News'&&<><article><h2>Financial headlines · last 72h at publish</h2>{!data?.news?.length&&<p>No recent verified timestamps in this snapshot.</p>}{data?.news?.map(n=><p key={n.url}><a href={n.url} rel="noreferrer" target="_blank">{n.title}</a> · {n.published}</p>)}</article></>}
+ {page==='News'&&<NewsDesk data={data} d={d}/>}
  {page==='AI Assistant'&&<><Assistant data={data} d={d}/></>}
  {page==='Mutual funds'&&<FundDesk view={d?.session}/>}
  {page==='Learning lab'&&<><Quality view={d?.session}/><ForwardHistory/><Mistakes d={d}/><Ranks d={d}/></>}

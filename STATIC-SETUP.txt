@@ -1,0 +1,9 @@
+Merge .github, backend and static-ui into the finpulse-starter repository root. Keep the existing learning workflow and database. Create the private Static HTML Space abhay43/finpulse-dashboard. Create a separate fine-grained Hugging Face token with selected-repository read/write on this Space only. Set GitHub Actions repository secret HF_SPACE_TOKEN. Keep HF_DATASET and HF_WRITE_TOKEN intact. Do not put tokens in the Space or source files.
+
+In PowerShell from the repository root:
+git add .github/workflows/dashboard.yml backend/publish_dashboard.py static-ui
+git status
+git commit -m "Publish scheduled private dashboard"
+git push origin main
+
+After ledger.db.gz exists, run Publish FinPulse dashboard manually in GitHub Actions once. It also runs after successful FinPulse daily learning runs on main. Check the Space App tab. Data is a read-only snapshot with up to 1000 recent forecasts, current metrics, tracked prices and recent news. No live API, fund or chatbot on this dashboard. Keep the Space private. This approach uses additional Actions minutes and hosting storage. The preview snapshot is not included. The original local app is unaffected.

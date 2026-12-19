@@ -56,20 +56,33 @@ function Brief({stock,data,d,hi=false,intent='overview'}){
 export function Assistant({data,d}){
  const [hi,H]=useState(true),[q,Q]=useState('SBIN'),[ask,A]=useState(''),[intent,I]=useState('overview')
  const list=directory(data,d),matches=matching(list,q)
+ const [clarify,C]=useState('')
  const stock=matches.find(r=>norm(r.symbol)===norm(q))||(matches.length===1?matches[0]:null)
  function submit(e){
   e.preventDefault()
-  const words=ask.toLowerCase().split(/\s+/)
-  const symbol=list.find(x=>x.symbol.length>2&&words.includes(norm(x.symbol)))
-  if(symbol)Q(symbol.symbol)
+  const clean=t=>norm(t).replace(/[^a-z0-9&-]+/g,' ').trim()
+  const text=' '+clean(ask)+' '
+  const contains=term=>term&&text.includes(' '+term+' ')
+  const ambiguous=contains('tata motors')&&!contains('tmcv')&&!contains('tmpv')
+  const candidates=list.filter(x=>{
+   const company=clean(x.name).replace(/ (limited|ltd)$/,'')
+   return (x.symbol.length>=3&&contains(clean(x.symbol)))||(company.length>=5&&contains(company))||(x.symbol==='SBIN'&&contains('sbi'))
+  })
+  if(ambiguous){Q('Tata Motors');C('Tata Motors · Select TMCV or TMPV to continue.');return}
+  if(candidates.length>1){C('Multiple matches. Select one ticker before continuing.');return}
+  if(candidates.length===1)Q(candidates[0].symbol)
+  else if(ask.trim()&&!/^(risk|news|accuracy|forecast|khabar|जोखिम|खबर|sahi)[ ?]*$/i.test(ask.trim())){
+   C('Company unclear. Select the ticker and ask Risk, News, Forecast or Accuracy.');return
+  }
+  C('')
   I(/risk|loss|nuksan|जोखिम/i.test(ask)?'risk':/news|khabar|खबर/i.test(ask)?'news':/accuracy|sahi|सही/i.test(ask)?'accuracy':'overview')
  }
  return <article><div className="between"><h2>AI research assistant</h2><button onClick={()=>H(!hi)}>{hi?'English':'Hinglish'}</button></div>
  <p>{hi?'Company select karo aur forecast, news, risk ya accuracy pucho.':'Select a company and ask about forecasts, news, risk or accuracy.'}</p>
  <small>Local answers from model outputs and saved headlines · Guided questions only · No external chat API</small>
- <form className="tools" onSubmit={submit}><input aria-label="Assistant stock" value={q} onChange={e=>Q(e.target.value)} list="companies"/><datalist id="companies">{matches.slice(0,30).map(x=><option key={x.symbol} value={x.symbol}>{x.name}</option>)}</datalist>
+ <form className="tools" onSubmit={submit}><input aria-label="Assistant stock" value={q} onChange={e=>{Q(e.target.value);C('');I('overview')}} list="companies" /><datalist id="companies">{matches.slice(0,30).map(x=><option key={x.symbol} value={x.symbol}>{x.name}</option>)}</datalist>
  <input aria-label="Research question" placeholder={hi?'SBIN ka risk kya hai?':'What is the risk?'} value={ask} onChange={e=>A(e.target.value)}/><button type="submit">Ask</button></form>
- {stock?<Brief {...{stock,data,d,hi,intent}}/>:<p>{matches.length?'Select one ticker.':'No company found.'}</p>}</article>
+ {clarify?<p role="status">{clarify}</p>:stock?<Brief {...{stock,data,d,hi,intent}}/>:<p>{matches.length?'Select one ticker.':'No company found.'}</p>}</article>
 }
 export function FundDesk({view}){
  const funds=view?.funds||{},[q,Q]=useState(''),[sip,S]=useState(5000),[rate,R]=useState(8),[years,Y]=useState(10)

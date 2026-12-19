@@ -92,6 +92,7 @@ def settle(records,symbol,groups,t):
 def evidence(symbol,t):
     from v3 import articles,aliases
     from news_intelligence import classify
+    from news33 import relevant,key
     name=NAMES[symbol]
     s=symbol+'.NS'
     raw,ok=articles(dict(name=name,symbol=s))
@@ -100,9 +101,9 @@ def evidence(symbol,t):
         try:when=parsedate_to_datetime(published).astimezone(IST)
         except (TypeError,ValueError,OverflowError):continue
         if not dt.timedelta(0)<=t-when<=dt.timedelta(hours=48):continue
-        if smart.matches(symbol,title) and any(re.search(r'\b'+re.escape(a)+r'\b',title,re.I) for a in aliases(s,name)):
-            items[title]=dict(title=title,url=url,at=when.isoformat(),tone=classify(title))
-    return sorted(items.values(),key=lambda r:r['at'],reverse=True)[:3],ok
+        if relevant(symbol,title) and any(re.search(r'\b'+re.escape(a)+r'\b',title,re.I) for a in aliases(s,name)):
+            items[key(title)]=dict(title=title,url=url,at=when.isoformat(),tone=classify(title))
+    return sorted(items.values(),key=lambda r:r['at'],reverse=True)[:8],ok
 
 def history(symbol,interval):
     import yfinance as yf
@@ -131,7 +132,9 @@ def update(state,t):
     records=state.setdefault('records',[])
     global NEWS_TARGETS
     cache=state.setdefault('feeds',{})
+    priority={s.strip().upper().removesuffix('.NS') for s in os.getenv('NEWS_PRIORITY','').split(',')}
     NEWS_TARGETS=set(sorted(NAMES,key=lambda s:cache.get(s,{}).get('checked',''))[:24])
+    NEWS_TARGETS.update(sorted(priority & set(NAMES))[:10])
     with ThreadPoolExecutor(max_workers=4) as pool:
         indices=[r for r in pool.map(index_row,GLOBAL) if r]
         results=list(pool.map(lambda s:scan(s,t),NAMES))
@@ -143,7 +146,8 @@ def update(state,t):
                 if n['title'] in previous:n.update(tone=previous[n['title']]['tone'],method='FinBERT')
             cache[s]=dict(checked=done.isoformat(),ok=ok,news=news if ok else cache.get(s,{}).get('news',[]))
     if done.hour>=16:smart.finbert(cache)
-    results=[(s,[n for n in cache.get(s,{}).get('news',[]) if 0<=(done-dt.datetime.fromisoformat(n['at'])).total_seconds()<=172800],
+    from news33 import relevant
+    results=[(s,[n for n in cache.get(s,{}).get('news',[]) if relevant(s,n['title']) and 0<=(done-dt.datetime.fromisoformat(n['at'])).total_seconds()<=172800],
               cache.get(s,{}).get('ok',False),groups) for s,_,_,groups in results]
     rows=[]
     seen={(r['symbol'],r['asof']) for r in records}
