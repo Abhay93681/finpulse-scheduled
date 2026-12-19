@@ -2,7 +2,7 @@ name: Publish FinPulse dashboard
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["FinPulse daily learning"]
+    workflows: ["FinPulse daily learning", "FinPulse morning and intraday"]
     types: [completed]
     branches: [main]
 permissions:

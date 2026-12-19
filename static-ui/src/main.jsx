@@ -1,3 +1,4 @@
+import Session from './Session'
 import React,{useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,LayoutDashboard,ChartCandlestick,ChartNoAxesCombined,Newspaper,Bot,Wallet,FlaskConical,SlidersHorizontal,Server,PanelLeft,Sun,Moon,RefreshCw,Search,ArrowUpRight,ArrowDownRight,CheckCheck,Target,Layers,Clock3,ChevronRight,Star,Menu,X} from 'lucide-react'
@@ -14,7 +15,7 @@ async function request(url){
  const u=new URL(url,location.origin),q=u.searchParams,symbol=q.get('symbol'),filter=(q.get('q')||'').toLowerCase()
  const rows=cached.adaptive.rows.filter(r=>r.symbol.toLowerCase().includes(filter)||r.anchor.includes(filter))
  const offset=Number(q.get('offset')||0),limit=Number(q.get('limit')||50)
- const result={'/api/system/status':{jobs:[{id:1,name:'scheduled_run',status:'success',finished:cached.last}]},'/api/data/overview':cached.overview,'/api/data/history':{symbol,rows:cached.history[symbol]||[]},'/api/learning/adaptive':{...cached.adaptive,research:cached.research,rows:rows.slice(offset,offset+limit),matching:rows.length},'/api/predictions/forward':{rows:[]}}[u.pathname]
+ const result={'/api/system/status':{jobs:[{id:1,name:'scheduled_run',status:'success',finished:cached.last}]},'/api/data/overview':cached.overview,'/api/data/history':{symbol,rows:cached.history[symbol]||[]},'/api/learning/adaptive':{...cached.adaptive,session:cached.session,research:cached.research,rows:rows.slice(offset,offset+limit),matching:rows.length},'/api/predictions/forward':{rows:[]}}[u.pathname]
  return {ok:true,json:async()=>result}
 }
 function useFeed(path,interval=30000){
@@ -45,8 +46,8 @@ function useFeed(path,interval=30000){
 }
 const money=n=>n==null?'—':'₹'+n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
 const ticker=s=>s?.replace(/\.(NS|BO)$/,'')
-const nav=['Overview','Markets','Predictions','Stock research','News','Learning lab','System']
-const icons=[LayoutDashboard,ChartCandlestick,ChartNoAxesCombined,Bot,Newspaper,FlaskConical,Server]
+const nav=['Overview','Intraday','Markets','Predictions','Stock research','News','Learning lab','System']
+const icons=[LayoutDashboard,Clock3,ChartCandlestick,ChartNoAxesCombined,Bot,Newspaper,FlaskConical,Server]
 function Refresh(){
  const [busy,B]=useState(false),[message,M]=useState('')
  async function refresh(){
@@ -92,7 +93,7 @@ function Overview({data,d,go}){
 }
 function Ranks({d}){
  return <><div className="between sectionTitle"><h2>Next-session outlook</h2><small>{d?.anchor?'Based on '+d.anchor:'Awaiting forecasts'}</small></div>
- <small className="coverage">Latest batch · {d?.today_count??"—"} recorded / {d?.universe??"—"} catalogued · {d?.today_unavailable??"—"} unavailable</small><section className="pair">{['up','down'].map((k,i)=>{const Icon=i?ArrowDownRight:ArrowUpRight;return <article key={k} className={i?'negative':'positive'}><h3><Icon/>Top 5 {i?'downward':'upward'} estimates</h3>
+ <small className="coverage">Latest daily batch · {d?.today_count??"—"} recorded / {d?.universe??"—"} catalogued · {d?.today_unavailable??"—"} unavailable</small><section className="pair">{['up','down'].map((k,i)=>{const Icon=i?ArrowDownRight:ArrowUpRight;return <article key={k} className={i?'negative':'positive'}><h3><Icon/>Top 5 {i?'downward':'upward'} estimates</h3>
  {d?.[k]?.map(r=><div className="rank" key={r.symbol}><b>{ticker(r.symbol)}</b><small>{money(r.close)}</small><div><i style={{width:pct(r.probs[k])}}/></div><strong>{pct(r.probs[k])}</strong></div>)}
  {!d?.[k]?.length&&<p>No pending estimates for this session.</p>}</article>})}</section>
  <small className="note">Ranked by estimated chance of a move beyond ±0.5%. Only the leading direction qualifies. Estimates are experimental.</small></>
@@ -121,7 +122,7 @@ function Research({d}){
  <div className="tools"><input aria-label="Search batch" placeholder="Company or ticker" value={term} onChange={e=>{setTerm(e.target.value);S('')}}/><select aria-label="Industry" value={sector} onChange={e=>{setSector(e.target.value);S('')}}><option value="">All industries</option>{sectors.map(k=><option key={k}>{k}</option>)}</select><div className="range">{[1,5,20].map(k=><button key={k} aria-pressed={h===k} onClick={()=>H(k)}>{k} session{k===1?'':'s'}</button>)}</div></div>
  <p>Change from the anchor close over {h} trading session{h===1?'':'s'}. Up above +0.5%, down below −0.5%, otherwise sideways. Estimates are experimental.</p>
  {h!==1&&<p>{report[h].verified} verified · {report[h].excluded} excluded · Accuracy {pct(report[h].accuracy)} · Technical model</p>}
- <div className="labgrid"><div className="scroll shortlist">{sorted.map(s=><button key={s.symbol} aria-pressed={stock===s} onClick={()=>S(s.symbol)}><b>{ticker(s.symbol)}</b><small>Up {pct(s.horizons[h]?.up)}</small></button>)}{!stock&&<p>No match in this batch. Clear filters or check a future batch.</p>}</div>
+ <div className="labgrid"><div className="scroll shortlist">{sorted.map(s=><button key={s.symbol} aria-pressed={stock===s} onClick={()=>S(s.symbol)}><b>{ticker(s.symbol)}</b><small>{s.horizons[h]?'Up '+pct(s.horizons[h].up):'Awaiting data'}</small></button>)}{!stock&&<p>No match in this batch. Clear filters or check a future batch.</p>}</div>
  {stock&&<div className="detail"><div className="between"><h2>{stock.name||stock.symbol}</h2><strong>{money(stock.close)}</strong></div><p>{stock.symbol} · {stock.sector||'Industry unavailable'} · {h===1?stock.model:'Technical model'}</p>
  {p&&<div className="prob">{['up','side','down'].map(k=><div key={k} className={k==='up'?'positive':k==='down'?'negative':''}>{k} <b>{pct(p[k])}</b><div><i style={{width:pct(p[k])}}/></div></div>)}</div>}
  <div className="tools">{['Outlook','News','Risk'].map(k=><button key={k} aria-pressed={question===k} onClick={()=>Q(k)}>{k}</button>)}</div>
@@ -140,11 +141,13 @@ function App(){
  function go(n){P(n);O(false);window.scrollTo(0,0)}
  return <div className={'shell '+(collapsed?'collapsed ':'')+(open?'open':'')}>
  {open&&<button aria-label="Close menu" className="scrim" onClick={()=>O(false)}/>}
- <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>3.0</em></span></div>
- <nav>{nav.map((n,i)=>{const Icon=icons[i];return <React.Fragment key={n}>{[0,3,6].includes(i)&&<small>{i===0?'Workspace':i===3?'Research':'Tools'}</small>}<button title={n} aria-label={n} aria-current={page===n?'page':undefined} onClick={()=>go(n)}><Icon/><span>{n}</span></button></React.Fragment>})}</nav>
+ <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>3.1</em></span></div>
+ <nav>{nav.map((n,i)=>{const Icon=icons[i];return <React.Fragment key={n}>{[0,4,7].includes(i)&&<small>{i===0?'Workspace':i===4?'Research':'Tools'}</small>}<button title={n} aria-label={n} aria-current={page===n?'page':undefined} onClick={()=>go(n)}><Icon/><span>{n}</span></button></React.Fragment>})}</nav>
  <button className="worker" onClick={()=>go('System')} title="Worker status"><i className={s?.worker_online&&!error?'online':''}/><span>{error?'API unavailable':!s?'Connecting…':'Scheduled runs'}</span></button></aside>
- <main><header><button className="desktop" aria-label="Toggle sidebar" onClick={()=>C(!collapsed)}><PanelLeft/></button><button className="mobile" aria-label="Open navigation" onClick={()=>O(true)}><Menu/></button><h1>{page}</h1><Refresh/><button aria-label="Switch theme" onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button></header><p>Last scheduled batch · {s?.jobs?.[0]?.finished?new Date(s.jobs[0].finished).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Loading…'}</p>
+ <main><header><button className="desktop" aria-label="Toggle sidebar" onClick={()=>C(!collapsed)}><PanelLeft/></button><button className="mobile" aria-label="Open navigation" onClick={()=>O(true)}><Menu/></button><h1>{page}</h1><Refresh/><button aria-label="Switch theme" onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button></header><p>Last daily forecast batch · {s?.jobs?.[0]?.finished?new Date(s.jobs[0].finished).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Loading…'}</p>
  {(error||de||ae)&&<p role="alert">Data connection failed. Check the API and refresh. Saved values may be stale.</p>}
+ {page==='Intraday'&&<Session view={d?.session}/>}
+ {page==='Overview'&&<Session view={d?.session} go={go}/>}
  {page==='Overview'&&<Overview data={data} d={d} go={go}/>}
  {page==='Stock research'&&<Research d={d}/>}
  {page==='Markets'&&<><Market data={data}/></>}
@@ -155,7 +158,7 @@ function App(){
  {page==='Learning lab'&&<><ForwardHistory/><Mistakes d={d}/><Ranks d={d}/></>}
  {page==='Optimization'&&<Optimization/>}
  {page==='System'&&<article><h2>Batch history · UTC</h2><p>Last batch · {s?.jobs?.find(j=>j.name==='scheduled_run')?.finished||'Waiting for first snapshot'}</p>{s?.jobs?.map(j=><div className="headline" key={j.id}><b>{j.name} · {j.status}</b><p>{j.detail}</p><small>{j.finished}</small></div>)}</article>}
- <footer>FinPulse AI Pro · Experimental research · Weekday snapshots · On-demand changes are temporary</footer></main></div>
+ <footer>FinPulse AI Pro · Experimental research · Scheduled snapshots · On-demand changes are temporary</footer></main></div>
 }
 function Market({data}){const [query,Q]=useState(''),[symbol,S]=useState(''),[watch,W]=useState(()=>{try{return JSON.parse(localStorage.getItem('fp-watch')||'[]')}catch{return []}}),[only,O]=useState(false);const prices=data?.prices||[];const selected=symbol||prices[0]?.symbol||'';const [history,error]=useFeed('/api/data/history?symbol='+encodeURIComponent(selected));const rows=history?.symbol===selected?history.rows:[];const vals=rows.map(r=>r.close);const lo=Math.min(...vals),hi=Math.max(...vals);const points=vals.map((v,i)=>`${20+i*660/Math.max(1,vals.length-1)},${180-(v-lo)*150/Math.max(hi-lo,0.001)}`).join(' ');function toggle(x){const next=watch.includes(x)?watch.filter(v=>v!==x):[...watch,x];W(next);localStorage.setItem('fp-watch',JSON.stringify(next))}return <><article><h2>Market explorer</h2><p>Delayed daily closes, not live quotes. Current session may be incomplete.</p><div className="tools"><input placeholder="Search stock symbol" value={query} onChange={e=>Q(e.target.value)}/><button onClick={()=>O(!only)}>{only?'Show all':'Watchlist only'}</button></div><div className="scroll"><table><thead><tr><th>Symbol</th><th>Close</th><th>Session</th><th>Watchlist</th></tr></thead><tbody>{prices.filter(p=>p.symbol.toLowerCase().includes(query.toLowerCase())&&(!only||watch.includes(p.symbol))).map(p=><tr key={p.symbol}><td><button onClick={()=>S(p.symbol)}>{p.symbol}</button></td><td>₹{p.close.toFixed(2)}</td><td>{p.session}</td><td><button aria-label={'Toggle watchlist '+p.symbol} onClick={()=>toggle(p.symbol)}>{watch.includes(p.symbol)?'★':'☆'}</button></td></tr>)}</tbody></table></div>{!prices.length&&<p>Waiting for collected prices.</p>}</article><article><h2>{selected||'Stock'} · historical close</h2>{error&&<p role="alert">Chart unavailable: {error}</p>}{rows.length>1?<><svg className="chart" viewBox="0 0 700 210" role="img" aria-label="Historical daily closing prices"><path d="M20 30H680 M20 105H680 M20 180H680" stroke="currentColor" opacity=".15"/><polyline points={points} fill="none" stroke="var(--accent)" strokeWidth="3" vectorEffect="non-scaling-stroke"/></svg><div className="tools"><span>{rows[0].session} · ₹{vals[0].toFixed(2)}</span><span>{rows.at(-1).session} · ₹{vals.at(-1).toFixed(2)}</span></div></>:<p>Not enough historical bars.</p>}</article></>}
 function Optimization(){const [results,error]=useFeed('/api/models/optimization');const rows=results||[];return <article><h2>Model optimization laboratory</h2><p>Research only. No automatic production promotion.</p>{error&&<p>{error}</p>}{!rows.length&&<p>Waiting for sufficient historical data and optimization run.</p>}{rows.filter((r,i)=>rows.findIndex(x=>x.symbol===r.symbol)===i).map(r=><p key={r.version}>{r.symbol} · baseline Brier {r.baseline?.brier?.toFixed(4)} · challenger Brier {r.challenger?.brier?.toFixed(4)} · {r.test_rows} test rows · {r.trials} trials · {r.improved_on_research_split?'Lower research Brier':'No improvement'} · {r.created}</p>)}</article>}

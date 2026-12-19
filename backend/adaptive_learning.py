@@ -295,8 +295,8 @@ def overview(q='',limit=100,offset=0):
         universe=c.execute(f'SELECT count(*) FROM ({catalog(c)})').fetchone()[0]
         confusion=[dict(r) for r in c.execute('SELECT f.direction AS predicted,o.actual_direction AS actual,count(*) AS n FROM adaptive_forecasts f JOIN adaptive_outcomes o USING(symbol,anchor) WHERE o.actual_direction IS NOT NULL GROUP BY f.direction,o.actual_direction')]
         anchor=c.execute('SELECT max(anchor) FROM adaptive_forecasts').fetchone()[0]
-        today_count=c.execute('SELECT count(*) FROM adaptive_forecasts WHERE anchor=?',(today,)).fetchone()[0]
-        failures=c.execute("SELECT count(*) FROM adaptive_attempts WHERE kind='record' AND anchor=? AND status='unavailable'",(today,)).fetchone()[0]
+        today_count=c.execute('SELECT count(*) FROM adaptive_forecasts WHERE anchor=?',(anchor,)).fetchone()[0]
+        failures=c.execute("SELECT count(*) FROM adaptive_attempts WHERE kind='record' AND anchor=? AND status='unavailable'",(anchor,)).fetchone()[0]
         where="WHERE (f.symbol LIKE ? OR f.anchor LIKE ?)"
         count=c.execute(f'SELECT count(*) FROM adaptive_forecasts f {where}',('%'+q+'%','%'+q+'%')).fetchone()[0]
         rows=[dict(r) for r in c.execute(f"""SELECT f.symbol,f.anchor,f.created,f.close,f.direction,f.model,f.train_rows,
