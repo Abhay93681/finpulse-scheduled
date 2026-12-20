@@ -135,6 +135,7 @@ def update(state,t):
     priority={s.strip().upper().removesuffix('.NS') for s in os.getenv('NEWS_PRIORITY','').split(',')}
     NEWS_TARGETS=set(sorted(NAMES,key=lambda s:cache.get(s,{}).get('checked',''))[:24])
     NEWS_TARGETS.update(sorted(priority & set(NAMES))[:10])
+    NEWS_TARGETS.update({'SBIN','TCS','RELIANCE','INFY','HDFCBANK'} & set(NAMES))
     with ThreadPoolExecutor(max_workers=4) as pool:
         indices=[r for r in pool.map(index_row,GLOBAL) if r]
         results=list(pool.map(lambda s:scan(s,t),NAMES))

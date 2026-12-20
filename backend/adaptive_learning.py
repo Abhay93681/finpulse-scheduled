@@ -122,6 +122,7 @@ def news_index(asof):
             catalogue=c.execute('SELECT symbol,name FROM market_universe').fetchall()
         lookup=news33.lookup_for(catalogue)
         for r in valid:r['tags']=news33.tags(lookup,r['title'])
+    valid.sort(key=lambda x:parse_timestamp(x['published']),reverse=True)
     return available,valid
 
 ALIASES={'RELIANCE.NS':['Reliance Industries'],'TCS.NS':['TCS','Tata Consultancy Services'],
@@ -140,7 +141,7 @@ def company_news(symbol,name,index):
         key=re.sub(r'\s+',' ',title.lower()).strip()
         from news33 import relevant as matches, key as news_key
         key=news_key(title)
-        if len(row.get('tags',[]))>1:continue
+        if 'tags' in row and row['tags']!=[symbol.split('.')[0]]:continue
         if not matches(symbol,title) or not pattern or not re.search(pattern,title,re.I) or key in seen:continue
         if re.search(r'share price.*(chart|live)|top \d+ stocks|shopping',title,re.I):continue
         seen.add(key)
@@ -229,7 +230,10 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
     if not rows:return "0 new forecasts; no unrecorded eligible symbols in this batch"
     learner,report=training_state(start,fit=True)
     import news33
-    with closing(connect()) as db:comparison=news33.table(db,start)
+    import news36
+    with closing(connect()) as db:
+        comparison=news33.table(db,start)
+        event_report=news36.report(db,start)
     news=news_index(start)
     saved=0; failures=0
     for row in rows:
@@ -244,12 +248,16 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
             if feed_ok is not None:headlines["feed_available"]=symbol in feed_ok or news[0]
             x=feature_vector(technical,price,headlines)
             headlines['news33']=news33.experiment(headlines['headlines'],start,price,comparison)
+            event=headlines['event36']=news36.freeze(headlines['headlines'],start,price,event_report)
             shadow=probability(learner,x) if learner is not None else None
             chosen=shadow if shadow and report['active'] else price
             model='adaptive-v1' if shadow and report['active'] else 'price-v1'
             if model=='price-v1' and report['enabled'] and comparison['qualified'] and headlines['news33']['trial']:
                 chosen=headlines['news33']['trial']
                 model='news-blend-v1'
+            if model=='price-v1' and report['enabled'] and event_report['qualified'] and event['trial']:
+                chosen=event['trial']
+                model='events-v36'
             if selection is not None:
                 import v3
                 try:extra=v3.research(d)

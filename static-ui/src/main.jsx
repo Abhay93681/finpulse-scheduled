@@ -1,4 +1,5 @@
 import {Coverage,NavFinder} from './Insights35'
+import EventPanel from './EventPanel'
 import Audit from './Audit34'
 import NewsDesk from './NewsDesk'
 import {Directory,Assistant,FundDesk,Quality,signal} from './Desk'
@@ -124,7 +125,7 @@ function Research({d}){
  const fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—'
  const lines=stock?{
  Outlook:p?'The model ranks '+order[0]+' first at '+pct(p[order[0]])+'. The gap to '+order[1]+' is '+fmt(diff*100,1)+' percentage points. '+(diff<.1?'The two leading estimates are close.':''):'No forecast recorded for this horizon.',
- News:stock.matched?stock.counts.positive+' positive, '+stock.counts.negative+' negative and '+stock.counts.uncertain+' uncertain headline matches. '+(h===1&&['news-blend-v1','adaptive-v1'].includes(stock.model)?'This model uses news features.':'The displayed model uses prices and technical data only.'):'No company headlines matched. News may be missing.',
+ News:stock.matched?stock.counts.positive+' positive, '+stock.counts.negative+' negative and '+stock.counts.uncertain+' uncertain headline matches. '+(h===1&&['news-blend-v1','adaptive-v1','events-v36'].includes(stock.model)?'This model uses news features.':'The displayed model uses prices and technical data only.'):'No company headlines matched. News may be missing.',
  Risk:'20-session daily volatility: '+pct(t.volatility)+'. '+(report[h]?'Verified outcomes for this horizon: '+report[h].verified+'.':'Verified next-session outcomes: '+d.verified+'.')+' Model estimates can be wrong.'
  }:{}
  return <><article><div className="between"><h2>Stock research</h2><small>Close of {anchor} · {stocks.length} companies</small></div>
@@ -153,7 +154,7 @@ function App(){
  function go(n){P(n);O(false);window.scrollTo(0,0)}
  return <div className={'shell '+(collapsed?'collapsed ':'')+(open?'open':'')}>
  {open&&<button aria-label="Close menu" className="scrim" onClick={()=>O(false)}/>}
- <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>3.5</em></span></div>
+ <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>3.6</em></span></div>
  <nav>{nav.map((n,i)=>{const Icon=icons[i];return <React.Fragment key={n}>{[0,4,7].includes(i)&&<small>{i===0?'Workspace':i===4?'Research':'Tools'}</small>}<button title={n} aria-label={n} aria-current={page===n?'page':undefined} onClick={()=>go(n)}><Icon/><span>{n}</span></button></React.Fragment>})}</nav>
  <button className="worker" onClick={()=>go('System')} title="Worker status"><i className={s?.worker_online&&!error?'online':''}/><span>{error?'API unavailable':!s?'Connecting…':'Scheduled runs'}</span></button></aside>
  <main><header><button className="desktop" aria-label="Toggle sidebar" onClick={()=>C(!collapsed)}><PanelLeft/></button><button className="mobile" aria-label="Open navigation" onClick={()=>O(true)}><Menu/></button><h1>{page}</h1><Refresh/><button aria-label="Switch theme" onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button></header><p>Last daily forecast batch · {s?.jobs?.[0]?.finished?new Date(s.jobs[0].finished).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Loading…'}</p>
@@ -167,7 +168,7 @@ function App(){
  {page==='News'&&<NewsDesk data={data} d={d}/>}
  {page==='AI Assistant'&&<><Assistant data={data} d={d}/></>}
  {page==='Mutual funds'&&<><NavFinder/><FundDesk view={d?.session}/></>}
- {page==='Learning lab'&&<><Coverage d={d}/><Audit d={d}/><Quality view={d?.session}/><ForwardHistory/><Mistakes d={d}/><Ranks d={d}/></>}
+ {page==='Learning lab'&&<><Coverage d={d}/><EventPanel d={d}/><Audit d={d}/><Quality view={d?.session}/><ForwardHistory/><Mistakes d={d}/><Ranks d={d}/></>}
  {page==='Optimization'&&<Optimization/>}
  {page==='System'&&<article><h2>Snapshot health</h2><Coverage d={d}/><p>Intraday · {d?.session?.at||'Waiting'} · {d?.session?.rows?.length||0} tracked · {d?.session?.indices?.length||0}/5 indices</p><p>Daily · {d?.today_count||0} scored · {d?.today_unavailable||0} unavailable · {data?.catalogue?.length||0} listed</p><h2>Daily batch history · UTC</h2><p>Last batch · {s?.jobs?.find(j=>j.name==='scheduled_run')?.finished||'Waiting for first snapshot'}</p>{s?.jobs?.map(j=><div className="headline" key={j.id}><b>{j.name} · {j.status}</b><p>{j.detail}</p><small>{j.finished}</small></div>)}</article>}
  <footer>FinPulse AI Pro · Experimental research · Scheduled snapshots · On-demand changes are temporary</footer></main></div>

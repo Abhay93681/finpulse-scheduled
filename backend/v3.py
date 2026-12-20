@@ -236,7 +236,7 @@ def snapshot(c,state):
         n=json.loads(r['news'])
         headlines=[dict(title=h['title'],label=h['label'],method=h['method'],published=h['published'],url=h['url']) for h in n['headlines'] if h['url'].startswith('https://')][:4]
         latest[r['symbol']]=dict(symbol=r['symbol'],name=r['name'],sector=r['sector'],close=r['close'],headlines=headlines,
-          matched=n['matched'],technical=json.loads(r['technical'] or '{}'),model=r['model'],counts=n['counts'],
+          event36=n.get('event36'),matched=n['matched'],technical=json.loads(r['technical'] or '{}'),model=r['model'],counts=n['counts'],
           horizons={1:json.loads(r['published_probs'])},created=r['created'],pending=r['actual_direction'] is None and not r['reason'])
     for r in c.execute('SELECT * FROM fp_long WHERE anchor=?',(anchor,)):
         if r['symbol'] in latest:latest[r['symbol']]['horizons'][r['h']]=json.loads(r['probs'])

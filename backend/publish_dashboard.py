@@ -4,7 +4,7 @@ from contextlib import closing
 SPACE='abhay43/finpulse-dashboard'
 def export(folder,session=None):
     import core,adaptive_learning as a
-    import v3,news33
+    import v3,news33,news36
     v3.init()
     state=a.overview(limit=1000)
     with closing(core.connect()) as c:
@@ -20,6 +20,7 @@ def export(folder,session=None):
         now=dt.datetime.now(dt.timezone.utc)
         news=news33.index(news,catalogue,session,now)
         comparison=news33.table(c,now)
+        research['events']=news36.report(c,now)
         last=c.execute("SELECT finished FROM jobs WHERE name='scheduled_run' ORDER BY id DESC LIMIT 1").fetchone()
     if not last:raise RuntimeError('Missing batch data')
     result=dict(session=session,research=research,last=last[0],adaptive=state,history=histories,overview=dict(asof=now.isoformat(),comparison=comparison,catalogue=catalogue,prices=prices,news=news))
@@ -57,4 +58,4 @@ if __name__=='__main__':
         o['news']=sorted(merged.values(),key=lambda r:r['published'],reverse=True)[:2000]
         o['rssCount']=len(fallback['news'])
         (folder/'snapshot.json').write_text(json.dumps(snap,allow_nan=False),encoding='utf8')
-        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 3.5 dashboard')
+        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 3.6 dashboard')

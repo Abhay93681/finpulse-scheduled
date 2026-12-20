@@ -46,6 +46,14 @@ def batch():
     for fn in [market.refresh_universe,data.collect_prices,data.collect_news]:
         data.run_job(fn)
     import v3
+    # Existing intraday state is read only. Never write dashboard data back to the ledger.
+    try:
+        import intraday,news36
+        revision,state=intraday.load(api,os.environ['HF_DATASET'],os.environ['FP_TOKEN'])
+        if revision!=info.sha:raise RuntimeError('Dataset changed during scan')
+        with closing(core.connect()) as c,c:
+            print('Additional cached headlines',news36.import_cache(c,state,a.clock()))
+    except Exception as exc:print('Optional intraday news skipped',type(exc).__name__)
     v3.run(local.date().isoformat())
     with closing(core.connect()) as c,c:
         c.execute("DELETE FROM news WHERE fetched<?",(a.stamp(a.clock()-dt.timedelta(days=10)),))
