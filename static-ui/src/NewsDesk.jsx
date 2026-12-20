@@ -12,7 +12,17 @@ const age=(n,now)=>(now-Date.parse(n.published))/3600000
 const fingerprint=t=>norm(t.replace(/ - [^-]+$/,''))
 const safe=url=>{try{return new URL(url).protocol==='https:'}catch{return false}}
 const aliases={SBIN:['SBI'],TCS:['Tata Consultancy Services'],INFY:['Infosys'],RELIANCE:['Reliance Industries'],BHARTIARTL:['Airtel']}
-const noise=/stock price (&|and) chart|share price (today|[-:]?\s*live)|live share price|stock price today|rrb ntpc|admit card|stock screener|stock price chart/i
+const noise=/\b(NBA|Milwaukee Bucks|Gary Trent|Trent Alexander|Trent Bridge|Nottingham Trent|Trent University|Trent Boult|Premier League|IPL auction|cricket score|Siemens AG CDR)\b|SMNS\/CAD|stock price (&|and) chart|share price (today|[-:]?\s*live)|live share price|stock price today|rrb ntpc|admit card|stock screener|stock price chart/i
+function fits38(id,title){
+ const t=title.split(' - ')[0]
+ if(id==='TRENT')return /\b(Trent (Ltd|Limited|shares?|stock|profit|results|Q[1-4])|Westside|Zudio|Tata Group|NSE:? *Trent)\b/i.test(t)&&/shares?|stocks?|BSE|NSE|profit|dividend|revenue|earnings|results|quarter|Q[1-4]|guidance|margin|EBITDA|PAT|contract|board|stake|SEBI|crore|₹/i.test(t)
+ if(id==='TCS'&&/tax collected at source|TDS|LRS|foreign remittance|income tax/i.test(t)&&!/Tata Consultancy/i.test(t))return false
+ if(id==='SBIN'&&/\bSBI (mutual fund|life|mf|card|securities|general|funds|ETF)/i.test(t)&&!/State Bank of India/i.test(t))return false
+ if(id==='IDEA')return /Vodafone Idea/i.test(t)
+ if(id==='OIL')return /Oil India/i.test(t)
+ if(id==='BSE')return /BSE (Ltd|Limited|shares?|stock|profit|results)/i.test(t)
+ return true
+}
 function tone(t){
  if(/\b(not|denied|denies|likely|could|rumou?r|might|forecast|may|expected)\b/i.test(t))return 'uncertain'
  const pos=/(profit|earnings|revenue) (jumps|rises|climbs|surges|grows)|\b(wins|secures|bags) .{0,40}(order|contract)|raises guidance|credit upgrade/i.test(t)
@@ -30,6 +40,7 @@ function fromWeb(raw,stock,companies){
  return raw.articles.flatMap(a=>{
   const title=String(a.title||''),text=' '+norm(title)+' '
   if(!safe(a.url)||noise.test(title)||!terms.some(s=>s&&text.includes(' '+s+' ')))return []
+  if(!fits38(stock.id,title))return []
   if(stock.id==='SBIN'&&/\bSBI (mutual fund|life|mf|card|securities)/i.test(title))return []
   if(stock.id==='ITC'&&/input tax credit|ITC hotels/i.test(title))return []
   const published=String(a.seendate||'').replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/,'$1-$2-$3T$4:$5:$6Z')
@@ -142,7 +153,7 @@ export default function NewsDesk({data,d}){
   const all=new Map()
   for(const r of [...(data?.news||[]),...freshRows,...extra]){
    if(!safe(r.url)||noise.test(r.title)||!(age(r,now)>=0&&age(r,now)<=72))continue
-   if(stock&&!r.symbols?.includes(stock.id))continue
+   if(stock&&(!r.symbols?.includes(stock.id)||!fits38(stock.id,r.title)))continue
    const key=fingerprint(r.title)
    if(key&&!all.has(key))all.set(key,r)
   }

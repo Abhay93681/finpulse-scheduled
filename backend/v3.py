@@ -155,9 +155,10 @@ def settle(c,rows,dates,d):
         if len(days)<r['h']:continue
         goal=days[r['h']-1]
         span=d[(d.session>=r['anchor'])&(d.session<=goal)]
-        if span.empty or goal not in set(span.session):continue
+        if span.empty or list(span.session)!=[r['anchor']]+days[:r['h']]:continue
         bad=not math.isclose(float(span.iloc[0].Close),r['close'],rel_tol=.001) or span.iloc[0].session!=r['anchor']
         bad=bad or any((span[k].iloc[1:].fillna(1)!=0).any() for k in ('Stock Splits','Dividends','Capital Gains') if k in span)
+        if 'Prev' in span and (span.Close.pct_change().abs()>.25).any():bad=True
         price=float(span.iloc[-1].Close)
         c.execute('INSERT OR IGNORE INTO fp_results VALUES(?,?,?,?,?,?)',(r['symbol'],r['anchor'],r['h'],goal,None if bad else a.direction(price/r['close']-1),price))
 
@@ -174,7 +175,14 @@ def run(day):
     rows=select(day)
     cache={}
     deadline=time.monotonic()+1500
+    bulk=None
     def hist(s,**kw):
+        if bulk is not None and s!='^NSEI' and s not in cache:
+            bars=bulk.history(s,kw.get('start'))
+            if bars is not None:return bars
+            if kw.get('start') and time.monotonic()>deadline-650:raise TimeoutError('Settlement deferred')
+            if bulk.left<=0 and s not in ('SBIN.NS','TCS.NS'):raise ValueError('Bulk history incomplete, individual feed budget reached')
+            bulk.left-=1
         if s not in cache:
             if time.monotonic()>deadline:raise TimeoutError('Batch time budget')
             cache[s]=a.source_history(s,period='2y')
@@ -197,12 +205,17 @@ def run(day):
         try:hist(row['symbol'])
         except Exception as exc:print('Priority retry scheduled',row['symbol'],type(exc).__name__)
     def settle_history(symbol,**kw):
-        if time.monotonic()>deadline-750 and symbol not in cache:raise TimeoutError('Verification deferred')
+        if time.monotonic()>deadline-750 and symbol not in cache and not (bulk and symbol in bulk.pool):raise TimeoutError('Verification deferred')
         return hist(symbol,**kw)
     if not dates or dates[-1]!=day:
         cache.pop('^NSEI',None)
         try:dates=list(a.clean_bars(hist('^NSEI'),day).session)
         except Exception:print('Verification waiting for benchmark')
+    if os.getenv('FP_BROAD')=='1':
+        from bulk38 import Reader
+        bulk=Reader(dates,day,time.monotonic()+390,min(500,max(10,int(os.getenv('FP_DAILY_LIMIT') or '300'))))
+        # Process complete bulk histories before individual fallbacks. Keep priority rotating fairly.
+        rows.sort(key=lambda r:(r['symbol'] not in ('SBIN.NS','TCS.NS'),len(bulk.pool.get(r['symbol'],()))<195))
     if dates:print(a.verify_adaptive(history=settle_history,batch=2*coverage35.capacity(),calendar=dates))
     if dates:
         with closing(connect()) as c,c:
@@ -214,26 +227,39 @@ def run(day):
         for s,group in due.items():
             if time.monotonic()>deadline-650:break
             try:
-                d=a.clean_bars(hist(s),day)
+                d=a.clean_bars(hist(s,start=min(r['anchor'] for r in group)),day)
                 if not d.empty:
                     with closing(connect()) as c,c:settle(c,group,dates,d)
             except Exception as e:print('Long check deferred',s,type(e).__name__)
     if not rows:return
     ok,method=gather(rows[:120])
+    if bulk:
+        bulk.left=min(500,max(10,int(os.getenv('FP_DAILY_LIMIT') or '300')))
+        # Reserve individual requests for priority names when the exchange archive is incomplete.
+        for s in ('SBIN.NS','TCS.NS'):
+            if s in cache and cache[s].empty:cache.pop(s,None)
     def fetch(s,**kw):
         if time.monotonic()>deadline and s not in cache:raise TimeoutError('Time limit')
         with closing(connect()) as c,c:c.execute('INSERT OR REPLACE INTO fp_rotation VALUES(?,?)',(s,day))
         if s in ('SBIN.NS','TCS.NS'):
             try:
                 d=a.clean_bars(hist(s),day)
-                if len(d)>=180 and d.session.iloc[-1]==day:return cache[s]
+                if len(d)>=180 and d.session.iloc[-1]==day:return cache[s] if s in cache else hist(s)
             except Exception:pass
             cache.pop(s,None)
             time.sleep(1)
         return hist(s)
+    if bulk:
+        # Avoid repeated full-catalogue failures after upstream outages.
+        ready=[];missing=[]
+        for row in rows:
+            s=row['symbol']
+            if s in cache or s in ('SBIN.NS','TCS.NS') or len(bulk.pool.get(s,()))>=195:ready.append(row)
+            else:missing.append(row)
+        rows=ready+missing[:bulk.left]
     print(a.record_adaptive(history=fetch,selection=rows,feed_ok=ok))
     with closing(connect()) as c,c:
-        c.execute('INSERT OR REPLACE INTO fp_runs VALUES(?,?)',(day,json.dumps(dict(index=mode,limit=coverage35.capacity(),queries=min(120,len(rows)),feeds=len(ok),method=method))))
+        c.execute('INSERT OR REPLACE INTO fp_runs VALUES(?,?)',(day,json.dumps(dict(index=mode,bulkDays=bulk.days if bulk else 0,bulkSymbols=len(bulk.used) if bulk else 0,limit=coverage35.capacity(),queries=min(120,len(rows)),feeds=len(ok),method=method))))
         c.execute("DELETE FROM prices WHERE session < date(?, '-400 days')",(day,))
 
 def snapshot(c,state):

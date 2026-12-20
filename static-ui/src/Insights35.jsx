@@ -8,6 +8,9 @@ export function Coverage({d}){
  const l=d.learning, paired=l?.challenger?.rows||0
  return <article className="ins35"><div className="between"><h2>Forecast coverage</h2><small>{d.anchor} · {c.scored} of {c.listed} listings · {c.listed?(100*c.scored/c.listed).toFixed(2)+'%':'—'}</small></div>
  <div className="row35">{[1,5,20].map(h=><section key={h}><small>{h} trading session{h>1?'s':''}</small><h2>{c.counts[h]} estimates</h2><progress max={c.listed||1} value={c.counts[h]}/></section>)}</div>
+ <p>99% target · {Math.ceil(.99*c.listed)} forecasts · {Math.max(0,Math.ceil(.99*c.listed)-c.scored)} still needed</p>
+ <p>Scan attempts {c.attempted??'—'} · NSE report days {d.research?.run?.bulkDays??'—'} · Bulk history symbols {d.research?.run?.bulkSymbols??'—'}</p>
+ <small>Bulk estimates use unadjusted exchange closes. Missing series, corporate actions and provider delays can affect coverage and verification.</small>
  <p>SBIN · {c.reasons['SBIN.NS']} &nbsp; / &nbsp; TCS · {c.reasons['TCS.NS']}</p>
  <small>{c.unresolved} older daily forecasts still pending. Missing prices and insufficient history can reduce coverage.</small>
  <details><summary>Learning progress &amp; data gaps</summary>

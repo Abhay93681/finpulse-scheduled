@@ -175,7 +175,9 @@ def training_state(asof,fit=False):
     with closing(connect()) as c:
         rows=c.execute("""SELECT f.symbol,f.anchor,f.created,f.features,f.price_probs,f.shadow_probs,o.actual_direction,o.verified FROM adaptive_forecasts f
              JOIN adaptive_outcomes o USING(symbol,anchor) WHERE o.actual_direction IS NOT NULL
-             AND o.verified<=? AND f.created<o.verified ORDER BY o.verified DESC LIMIT 10000""",(stamp(asof),)).fetchall()
+             AND o.verified<=?1 AND f.created<o.verified
+             AND f.anchor IN (SELECT DISTINCT anchor FROM adaptive_outcomes WHERE actual_direction IS NOT NULL AND verified<=?1 ORDER BY anchor DESC LIMIT 30)
+             ORDER BY o.verified DESC""",(stamp(asof),)).fetchall()
     days=sorted({r['anchor'] for r in rows},reverse=True)
     shadow=[r for r in rows if r['shadow_probs'] and r['anchor'] in days[:30]]
     paired_price=metrics(shadow,'price_probs'); paired_shadow=metrics(shadow,'shadow_probs')
@@ -183,13 +185,19 @@ def training_state(asof,fit=False):
     usable=[r for r in rows if len(json.loads(r['features']))==len(FEATURES)]
     usable_days={r['anchor'] for r in usable}
     ready=len(usable)>=MIN_TRAIN and len(usable_days)>=MIN_TRAIN_SESSIONS and {r['actual_direction'] for r in usable}==set(CLASSES)
-    gate=bool(ready and len(shadow)>=MIN_SHADOW and shadow_days>=MIN_SHADOW_SESSIONS
+    # Compare both models on the same resolved forecasts and weight each date equally.
+    grouped={}
+    for row in shadow:grouped.setdefault(row['anchor'],[]).append(row)
+    daily=[(metrics(group,'price_probs')['log_loss'],metrics(group,'shadow_probs')['log_loss']) for group in grouped.values()]
+    wins=sum(y<x for x,y in daily)
+    consistent=bool(daily and wins*2>=len(daily) and sum(y for _,y in daily)<sum(x for x,_ in daily))
+    gate=bool(consistent and ready and len(shadow)>=MIN_SHADOW and shadow_days>=MIN_SHADOW_SESSIONS
               and paired_shadow['log_loss']<paired_price['log_loss']*.98
               and paired_shadow['accuracy']>=paired_price['accuracy']
               and paired_shadow['balanced_accuracy'] is not None
               and paired_shadow['balanced_accuracy']>=paired_price['balanced_accuracy'])
     enabled=os.getenv('AUTO_LEARNING','true').lower()=='true'
-    report={'training_rows':len(usable),'training_sessions':len(usable_days),'classes':sorted({r['actual_direction'] for r in usable}),'training_symbols':len({r['symbol'] for r in usable}),
+    report={'session_wins':wins,'consistent':consistent,'training_rows':len(usable),'training_sessions':len(usable_days),'classes':sorted({r['actual_direction'] for r in usable}),'training_symbols':len({r['symbol'] for r in usable}),
             'ready':ready,'enabled':enabled,'active':gate and enabled,'shadow_sessions':shadow_days,
             'price':paired_price,'challenger':paired_shadow,'min_train':MIN_TRAIN,
             'min_train_sessions':MIN_TRAIN_SESSIONS,'min_shadow':MIN_SHADOW,'min_shadow_sessions':MIN_SHADOW_SESSIONS,
@@ -200,7 +208,11 @@ def training_state(asof,fit=False):
         from sklearn.linear_model import LogisticRegression
         from sklearn.pipeline import make_pipeline
         model=make_pipeline(StandardScaler(),LogisticRegression(C=.15,max_iter=400))
-        model.fit(np.array([json.loads(r['features']) for r in usable]),[CLASSES.index(r['actual_direction']) for r in usable])
+        from collections import Counter
+        sizes=Counter(r['anchor'] for r in usable)
+        weight=np.array([len(usable)/(len(sizes)*sizes[r['anchor']]) for r in usable])
+        model.fit(np.array([json.loads(r['features']) for r in usable]),[CLASSES.index(r['actual_direction']) for r in usable],
+                  standardscaler__sample_weight=weight,logisticregression__sample_weight=weight)
     return model,report
 
 def attempt(kind,symbol,anchor,status,detail,t):
@@ -235,6 +247,11 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
         comparison=news33.table(db,start)
         event_report=news36.report(db,start)
     news=news_index(start)
+    from collections import defaultdict
+    by_symbol=defaultdict(list)
+    for article in news[1]:
+        tags=article.get('tags',[])
+        if len(tags)==1:by_symbol[tags[0]].append(article)
     saved=0; failures=0
     for row in rows:
         symbol=row['symbol']
@@ -244,8 +261,9 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
             if d.empty or d.iloc[-1].session!=anchor:raise ValueError('Current completed daily bar unavailable')
             fitted=fitted_price(d)
             if fitted is None:raise ValueError('Insufficient history or class diversity')
-            technical,price=fitted; headlines=company_news(symbol,row['name'],news)
-            if feed_ok is not None:headlines["feed_available"]=symbol in feed_ok or news[0]
+            technical,price=fitted; headlines=company_news(symbol,row['name'],(news[0],by_symbol[symbol.split('.')[0]]))
+            headlines['price_source']=d.attrs.get('source','Daily price feed')
+            if feed_ok is not None:headlines["feed_available"]=symbol in feed_ok or news[0] or bool(headlines['matched'])
             x=feature_vector(technical,price,headlines)
             headlines['news33']=news33.experiment(headlines['headlines'],start,price,comparison)
             event=headlines['event36']=news36.freeze(headlines['headlines'],start,price,event_report)
@@ -310,12 +328,16 @@ def verify_adaptive(history=source_history,get_time=clock,batch=None,calendar=No
             reason=None
             if not math.isfinite(price) or price<=0:raise ValueError('Invalid outcome price')
             original=d[d.session==anchor]
-            if original.empty or not math.isclose(float(original.iloc[0].Close),r['close'],rel_tol=.001):
+            if original.empty:
+                attempt('verify',symbol,anchor,'pending','Missing anchor, retry later',get_time());continue
+            if not math.isclose(float(original.iloc[0].Close),r['close'],rel_tol=.001):
                 reason='Anchor revised or missing'
             if any(pd.isna(first.get(k,0)) or float(first.get(k,0))!=0 for k in ('Stock Splits','Dividends','Capital Gains')):
                 reason='Corporate action on target session'
             if (dt.date.fromisoformat(session)-dt.date.fromisoformat(anchor)).days>7:
                 reason='Next observed bar more than seven days later'
+            if 'Prev' in d and (abs(price/r['close']-1)>.25 or abs(first.Prev-r['close'])>.011):
+                reason='Bulk reference mismatch or exceptional move'
             actual=None if reason else direction(price/r['close']-1)
             with closing(connect()) as c,c:
                 count=c.execute('INSERT OR IGNORE INTO adaptive_outcomes VALUES(?,?,?,?,?,?,?,?)',

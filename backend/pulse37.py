@@ -4,6 +4,7 @@ import json, os, re
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 from intelligence32 import news_time
+from quality38 import OFF
 
 UTC = dt.timezone.utc
 FOCUS = ['SBIN','TCS','INFY','RELIANCE','ICICIBANK','HDFCBANK']
@@ -27,7 +28,7 @@ def valid(items,now):
             t=news_time(r['published'])
             link=r['url'].strip()
             u=urlsplit(link)
-            if not title or u.scheme!='https' or not u.hostname or u.username or len(link)>2048:continue
+            if not title or OFF.search(title) or u.scheme!='https' or not u.hostname or u.username or len(link)>2048:continue
             if not t or not dt.timedelta(0)<=now-t<=dt.timedelta(hours=48):continue
             key=re.sub(r'\W+',' ',title.rsplit(' - ',1)[0].lower()).strip()
             if key:found.setdefault(key,dict(title=title,url=link,published=t.astimezone(UTC).isoformat(),source=r['source']))

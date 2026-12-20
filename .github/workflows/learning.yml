@@ -36,7 +36,7 @@ jobs:
     needs: window
     if: needs.window.outputs.eligible == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -67,5 +67,6 @@ jobs:
           ENABLE_FINBERT: ${{ vars.ENABLE_FINBERT }}
           FP_DAILY_LIMIT: ${{ vars.FP_DAILY_LIMIT || '300' }}
           DAILY_PRIORITY: ${{ vars.DAILY_PRIORITY }}
+          FP_BROAD: '1'
           AUTO_LEARNING: 'true'
           OPENBLAS_NUM_THREADS: '1'

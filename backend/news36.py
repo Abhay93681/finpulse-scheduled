@@ -80,8 +80,8 @@ def report(c,at):
     rows=[]
     for r in c.execute("""SELECT f.anchor,f.news,f.price_probs,o.actual_direction FROM adaptive_forecasts f
         JOIN adaptive_outcomes o USING(symbol,anchor)
-        WHERE o.actual_direction IS NOT NULL AND o.verified>f.created AND o.verified<?
-        ORDER BY o.verified DESC,f.symbol LIMIT 20000""",(at.astimezone(dt.timezone.utc).isoformat(),)):
+        WHERE o.actual_direction IS NOT NULL AND json_extract(f.news,'$.event36.strength')!=0 AND o.verified>f.created AND o.verified<?
+        ORDER BY o.verified DESC,f.symbol LIMIT 100000""",(at.astimezone(dt.timezone.utc).isoformat(),)):
         e=json.loads(r['news']).get('event36',{})
         if e.get('strength'):rows.append((r['anchor'],json.loads(r['price_probs']),r['actual_direction'],e['strength'],e.get('trial')))
     beta=fit(rows)

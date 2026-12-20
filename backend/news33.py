@@ -4,6 +4,7 @@ import json, math, re
 from collections import defaultdict
 from intelligence32 import matches, news_time
 from news_intelligence import classify
+from quality38 import eligible,OFF
 
 CLASSES=('up','side','down')
 NOISE=re.compile(r'\b(stock price & chart|share price (?:today|[-:]?\s*live)|stock price today|live share price|price target today|intraday tips|stocks to buy today|share price history|stock screener|technical chart|rrb ntpc|admit card)\b',re.I)
@@ -12,9 +13,9 @@ def clean(s):
 def key(title):
     return clean(title.rsplit(' - ',1)[0])
 def usable(title):
-    return bool(key(title)) and not NOISE.search(title)
+    return bool(key(title)) and not NOISE.search(title) and not OFF.search(title)
 def relevant(sym,title):
-    if not usable(title) or not matches(sym,title):return False
+    if not eligible(sym,title) or not usable(title) or not matches(sym,title):return False
     if sym.split('.')[0]=='ITC' and re.search(r'\b(input tax credit|gst credit|ITC Hotels?)\b',title,re.I):return False
     if sym.split('.')[0]=='HDFCBANK' and re.search(r'\bHDFC (life|amc|mutual fund)\b',title,re.I) and not re.search(r'HDFC Bank',title,re.I):return False
     return True
@@ -33,7 +34,7 @@ def lookup_for(catalogue):
     return lookup
 
 def tags(lookup,title):
-    words=clean(title).split()
+    words=key(title).split()
     syms=set()
     for i in range(len(words)):
         for j in range(i+1,min(len(words),i+10)+1):
@@ -53,6 +54,7 @@ def index(rows,catalogue,session,now):
         if not time or not dt.timedelta(0)<=now-time<=dt.timedelta(hours=72):continue
         if not usable(title) or not r['url'].startswith('https://'):continue
         syms=tags(lookup,title)
+        if not syms and re.search(r'\b(?:TCS|Trent|Siemens)\b',title,re.I):continue
         if not syms and re.search(r'\bsbi (mutual fund|mf)\b',title,re.I):continue
         # A shared name can match multiple listings. Never assume a specific business.
         label=(r.get('sentiment') or '').lower()
@@ -88,7 +90,7 @@ def table(c,at):
     pairs=[]
     for r in c.execute("""SELECT f.anchor,f.news,f.price_probs,o.actual_direction FROM adaptive_forecasts f
       JOIN adaptive_outcomes o USING(symbol,anchor) WHERE o.verified<=? AND o.verified>f.created
-      AND o.actual_direction IS NOT NULL ORDER BY o.verified DESC LIMIT 20000""",(at.astimezone(dt.timezone.utc).isoformat(),)):
+      AND o.actual_direction IS NOT NULL AND json_extract(f.news,'$.news33.bucket') IN ('positive','negative') ORDER BY o.verified DESC LIMIT 100000""",(at.astimezone(dt.timezone.utc).isoformat(),)):
         saved=json.loads(r['news']).get('news33',{})
         b=saved.get('bucket')
         actual=r['actual_direction']

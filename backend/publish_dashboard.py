@@ -6,7 +6,7 @@ def export(folder,session=None):
     import core,adaptive_learning as a
     import v3,news33,news36
     v3.init()
-    state=a.overview(limit=1000)
+    state=a.overview(limit=5000)
     with closing(core.connect()) as c:
         research=v3.snapshot(c,state)
         catalogue=[dict(r) for r in c.execute('SELECT u.symbol,u.name,i.sector FROM market_universe u LEFT JOIN fp_index i USING(symbol) ORDER BY u.symbol')]
@@ -15,7 +15,7 @@ def export(folder,session=None):
         histories={}
         for symbol, in c.execute('SELECT symbol FROM prices GROUP BY symbol ORDER BY max(session) DESC,symbol LIMIT 500'):
             histories[symbol]=[dict(r) for r in c.execute('SELECT session,close FROM prices WHERE symbol=? ORDER BY session DESC LIMIT 252',(symbol,))][::-1]
-        prices=[dict(symbol=s,**r[-1]) for s,r in histories.items() if r]
+        prices=[dict(r) for r in c.execute('SELECT p.symbol,p.session,p.close FROM prices p JOIN (SELECT symbol,max(session) AS session FROM prices GROUP BY symbol) USING(symbol,session) ORDER BY session DESC,symbol')]
         news=[dict(r) for r in c.execute("SELECT title,url,published,sentiment,score FROM news WHERE url LIKE 'https://%' ORDER BY fetched DESC LIMIT 5000")]
         now=dt.datetime.now(dt.timezone.utc)
         news=news33.index(news,catalogue,session,now)

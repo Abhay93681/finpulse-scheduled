@@ -4,6 +4,10 @@ import math,os,json
 from pathlib import Path
 
 def capacity():
+    if os.getenv('FP_BROAD')=='1':
+        from contextlib import closing
+        from core import connect
+        with closing(connect()) as db:return max(120,db.execute('SELECT count(*) FROM market_universe').fetchone()[0])
     try:return max(120,min(500,int(os.getenv('FP_DAILY_LIMIT') or 120)))
     except ValueError:return 120
 
@@ -24,6 +28,7 @@ def status(c,state,stocks,catalogue):
         if sym in have:return 'Recorded'
         if sym not in failed:return 'Outside this batch'
         detail=failed[sym]
+        if 'Bulk history' in detail:return 'Archive gap or individual feed limit'
         if 'bar unavailable' in detail:return 'Missing completed close'
         if 'Insufficient' in detail:return 'Insufficient history or classes'
         if 'Time limit' in detail or 'budget' in detail:return 'Time budget reached'
@@ -33,7 +38,8 @@ def status(c,state,stocks,catalogue):
     for s,n,correct in c.execute("""SELECT symbol,count(*),sum(correct) FROM adaptive_outcomes
         WHERE actual_direction IS NOT NULL GROUP BY symbol"""):
         performance[s]=dict(n=n,accuracy=correct/n)
-    return dict(performance=performance,counts=coverage,listed=len(known),scored=len(set(have)&known),
+    attempted=c.execute('SELECT count(*) FROM fp_rotation JOIN market_universe USING(symbol) WHERE attempted=?',(anchor,)).fetchone()[0]
+    return dict(target=math.ceil(.99*len(known)),attempted=attempted,performance=performance,counts=coverage,listed=len(known),scored=len(set(have)&known),
         reasons={sym:reason(sym) for sym in sorted(set(failed)|{'TCS.NS','SBIN.NS'})},
         unresolved=c.execute("""SELECT count(*) FROM adaptive_forecasts f LEFT JOIN adaptive_outcomes o USING(symbol,anchor)
             WHERE f.anchor<? AND o.symbol IS NULL""",(anchor,)).fetchone()[0])
