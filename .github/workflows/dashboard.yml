@@ -1,6 +1,9 @@
 name: Publish FinPulse dashboard
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["static-ui/src/NewsDesk.jsx", "backend/publish_dashboard.py"]
   workflow_run:
     workflows: ["FinPulse daily learning", "FinPulse morning and intraday"]
     types: [completed]

@@ -75,51 +75,79 @@ export default function NewsDesk({data,d}){
  function reset(next,id=''){
   request.current?.abort();request.current=null;B(false);S(id);Q(next);E([]);M('');K('');F('all');H(72);L(15)
  }
+ const [pulse,setPulse]=useState(null),[delayed,setDelayed]=useState(false)
+ const pending=useRef(null)
+ async function refreshPulse(){
+  if(pending.current)return pending.current
+  pending.current=(async()=>{
+   try{
+    const res=await fetch('./pulse37.json',{cache:'no-store',signal:AbortSignal.timeout(8500)})
+    if(!res.ok)throw Error()
+    const pack=await res.json()
+    if(!Array.isArray(pack.news)||!Number.isFinite(Date.parse(pack.at)))throw Error()
+    setPulse(pack);setDelayed(false);T(Date.now())
+   }catch{setDelayed(true)}
+   finally{pending.current=null}
+  })()
+  return pending.current
+ }
+ useEffect(()=>{
+  refreshPulse()
+  const id=setInterval(()=>{if(!document.hidden)refreshPulse()},180000)
+  return()=>clearInterval(id)
+ },[])
+ const freshRows=useMemo(()=>{
+  if(!pulse)return []
+  const rows=pulse.news.filter(r=>r&&typeof r.title==='string'&&safe(r.url)&&Number.isFinite(Date.parse(r.published)))
+  if(!stock)return rows.map(r=>({...r,symbols:[],method:r.source,tone:tone(r.title)}))
+  const raw={articles:rows.map(r=>({...r,seendate:r.published}))}
+  const methods=new Map(rows.map(r=>[r.url,r.source]))
+  return fromWeb(raw,stock,companies).map(r=>({...r,method:methods.get(r.url)+' · headline rules'}))
+ },[pulse,stock,companies])
  async function latest(){
   if(!stock||busy)return
   if(Date.now()-last.current<6000){M('Wait a few seconds before the next request.');return}
   last.current=Date.now()
   const control=new AbortController();request.current=control
-  B(true);M('Searching GDELT…')
-  const timer=setTimeout(()=>control.abort(),6000)
+  B(true);M('Checking web and saved feeds…')
+  refreshPulse()
+  let issue='No matching GDELT articles'
+  const timer=setTimeout(()=>control.abort(),10000)
   try{
-   const terms=queryFor(stock).filter(x=>x.length>=3).map(x=>'"'+x.replace(/"/g,'')+'"')
-   if(!terms.length)throw Error('Missing full company name')
+   const terms=queryFor(stock).filter(x=>x.length>=4).map(x=>'"'+x.replace(/"/g,'')+'"')
+   if(!terms.length)throw Error('Company name too short')
    const q=terms.length>1?'('+terms.join(' OR ')+')':terms[0]
    const params=new URLSearchParams({query:q+' sourcelang:english',mode:'artlist',format:'json',timespan:'3d',sort:'datedesc',maxrecords:'60'})
    const res=await fetch('https://api.gdeltproject.org/api/v2/doc/doc?'+params,{signal:control.signal,credentials:'omit',referrerPolicy:'no-referrer'})
-   if(!res.ok)throw Error()
+   if(!res.ok)throw Error('HTTP '+res.status)
    const at=Date.now(),rows=fromWeb(await res.json(),stock,companies).filter(n=>age(n,at)>=0&&age(n,at)<=72)
    if(request.current!==control)return
-   T(at);E(rows);M(rows.length?'Web check complete · '+fmt(at):'No recent web matches. Saved headlines remain available.')
-  }catch{
+   if(rows.length){B(false);T(at);E(prev=>[...rows,...prev].slice(0,200));M('GDELT checked · '+fmt(at));return}
+  }catch(err){
+   issue='GDELT · '+(control.signal.aborted?'10s timeout':err instanceof TypeError?'Network or browser access error':err instanceof SyntaxError?'Invalid JSON':err.message)
+  }finally{clearTimeout(timer);}
+  if(request.current!==control)return
+  try{
+   const res=await fetch('./rss34.json',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+   if(!res.ok)throw Error()
+   const backup=await res.json()
    if(request.current!==control)return
-   clearTimeout(timer)
-   M('Web feed unavailable. Checking scheduled RSS…')
-   try{
-    const res=await fetch('./rss34.json',{cache:'no-store',signal:AbortSignal.timeout(8000)})
-    if(!res.ok)throw Error()
-    const backup=await res.json()
-    if(request.current!==control)return
-    const items=backup.news.filter(r=>r.symbols.includes(stock.id)&&age(r,Date.now())>=0&&age(r,Date.now())<=72)
-    if(items.length){
-     E(prev=>[...prev,...items]);T(Date.now())
-     M('Web feed unavailable. Scheduled RSS · '+fmt(backup.at)+' · '+items.length+' matches before deduplication.')
-    }else M('Web feed unavailable. No additional RSS matches. Showing saved headlines.')
-   }catch{if(request.current===control)M('Web feed unavailable. Showing saved results and any earlier web matches.')}
-  }
-  finally{clearTimeout(timer);if(request.current===control)B(false)}
+   const items=backup.news.filter(r=>r.symbols.includes(stock.id)&&age(r,Date.now())>=0&&age(r,Date.now())<=72)
+   E(prev=>[...items,...prev].slice(0,200));T(Date.now())
+   M(issue+' · RSS checked '+fmt(backup.at)+' · '+items.length+' matches before merging')
+  }catch{if(request.current===control)M(issue+' · RSS check failed. Showing available headlines.')}
+  finally{if(request.current===control)B(false)}
  }
  const articles=useMemo(()=>{
   const all=new Map()
-  for(const r of [...(data?.news||[]),...extra]){
+  for(const r of [...(data?.news||[]),...freshRows,...extra]){
    if(!safe(r.url)||noise.test(r.title)||!(age(r,now)>=0&&age(r,now)<=72))continue
    if(stock&&!r.symbols?.includes(stock.id))continue
    const key=fingerprint(r.title)
    if(key&&!all.has(key))all.set(key,r)
   }
   return [...all.values()].sort((a,b)=>Date.parse(b.published)-Date.parse(a.published))
- },[data,stock,extra,now])
+ },[data,stock,extra,now,freshRows])
  const shown=query&&!stock?[]:articles.filter(r=>age(r,now)<=hours&&(filter==='all'||filter===r.tone)&&norm(r.title).includes(norm(keyword)))
  const daily=d?.research?.stocks?.find(x=>x.symbol===stock?.id+'.NS'),anchor=d?.research?.anchor
  const intra=d?.session?.rows?.find(r=>r.symbol===stock?.id)?.forecast
@@ -137,6 +165,8 @@ export default function NewsDesk({data,d}){
  const source=stock?'https://news.google.com/search?q='+encodeURIComponent('"'+short(stock.name)+'" shares when:3d')+'&hl=en-IN&gl=IN&ceid=IN:en':''
  return <div className="news33">
  <article className="brief"><div className="between"><h2><Newspaper size={18}/> Stock news</h2><small>Scheduled RSS · {data?.rssCount??'—'} matches before merging · Saved · {data?.asof?fmt(data.asof):'Waiting for update'}</small></div>
+ <p>{pulse?<>{now-Date.parse(pulse.at)>5400000?'Older news snapshot':'News snapshot'} · {fmt(pulse.at)} · {freshRows.length} matches before merging</>:'News snapshot pending'}{delayed?' · Update unavailable, using saved sources':''}</p>
+ {pulse&&<details><summary>News source status</summary>{Object.entries(pulse.status||{}).map(([k,v])=><div key={k}>{k} · {String(v)}</div>)}</details>}
  <div className="newsform">
  <label>Company or NSE ticker<input aria-label="News stock" placeholder="SBIN, Infosys, Tata Motors…" value={query} onChange={e=>reset(e.target.value)}/></label>
  <label>Headline keyword<input aria-label="Headline keyword" placeholder="Profit, order, RBI…" value={keyword} onChange={e=>{K(e.target.value);L(15)}}/></label>

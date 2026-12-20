@@ -2,7 +2,7 @@ name: FinPulse daily learning
 on:
   workflow_dispatch:
   schedule:
-    - cron: '47 10 * * 1-5'
+    - cron: '47 10,12 * * 1-5'
 permissions:
   contents: read
 concurrency:

@@ -54,7 +54,23 @@ def batch():
         with closing(core.connect()) as c,c:
             print('Additional cached headlines',news36.import_cache(c,state,a.clock()))
     except Exception as exc:print('Optional intraday news skipped',type(exc).__name__)
-    v3.run(local.date().isoformat())
+    import pulse37
+    packet=pulse37.collect()
+    with closing(core.connect()) as c,c:
+        print('Supplemental daily articles',pulse37.ingest(c,packet))
+    day=local.date().isoformat()
+    v3.run(day)
+    _,progress=a.training_state(a.clock())
+    with closing(core.connect()) as c:
+        counts=dict(c.execute("SELECT h,count(*) FROM fp_long WHERE anchor=? GROUP BY h",(day,)))
+        daily=c.execute("SELECT count(*) FROM adaptive_forecasts WHERE anchor=?",(day,)).fetchone()[0]
+        pending=c.execute("SELECT count(*) FROM adaptive_forecasts LEFT JOIN adaptive_outcomes USING(symbol,anchor) WHERE adaptive_outcomes.symbol IS NULL").fetchone()[0]
+    message=(f"FinPulse {day} · 1/5/20 sessions = {daily}/{counts.get(5,0)}/{counts.get(20,0)}"
+             f" · pending {pending} · eligible training rows {progress['training_rows']} across {progress['training_sessions']} sessions"
+             f" · ready {progress['ready']} · adaptive model active {progress['active']}")
+    print(message)
+    if os.getenv('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf8') as stream:print(message,file=stream)
     with closing(core.connect()) as c,c:
         c.execute("DELETE FROM news WHERE fetched<?",(a.stamp(a.clock()-dt.timedelta(days=10)),))
         c.execute("INSERT INTO jobs(name,started,finished,status,detail) VALUES(?,?,?,?,?)",

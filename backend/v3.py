@@ -164,6 +164,13 @@ def settle(c,rows,dates,d):
 def run(day):
     init()
     mode=indices()
+    # Retry at most 40 missing symbols on a later same-day run. Keep issued rows immutable.
+    with closing(connect()) as db,db:
+        cutoff=a.stamp(a.clock()-dt.timedelta(minutes=45))
+        db.execute("""DELETE FROM fp_rotation WHERE attempted=? AND symbol IN (
+          SELECT t.symbol FROM adaptive_attempts t LEFT JOIN adaptive_forecasts f USING(symbol,anchor)
+          WHERE t.kind='record' AND t.anchor=? AND t.status='unavailable' AND f.symbol IS NULL
+          AND t.attempted<? ORDER BY t.symbol NOT IN ('SBIN.NS','TCS.NS'),t.attempted LIMIT 40)""",(day,day,cutoff))
     rows=select(day)
     cache={}
     deadline=time.monotonic()+1500
@@ -192,6 +199,10 @@ def run(day):
     def settle_history(symbol,**kw):
         if time.monotonic()>deadline-750 and symbol not in cache:raise TimeoutError('Verification deferred')
         return hist(symbol,**kw)
+    if not dates or dates[-1]!=day:
+        cache.pop('^NSEI',None)
+        try:dates=list(a.clean_bars(hist('^NSEI'),day).session)
+        except Exception:print('Verification waiting for benchmark')
     if dates:print(a.verify_adaptive(history=settle_history,batch=2*coverage35.capacity(),calendar=dates))
     if dates:
         with closing(connect()) as c,c:
