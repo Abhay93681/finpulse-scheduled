@@ -1,0 +1,6 @@
+.ins35{min-width:0;overflow-wrap:anywhere}
+.ins35 summary{cursor:pointer;font-weight:650;padding:12px 0}
+.row35{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,182px),1fr));gap:12px;margin:14px 0}
+.row35>section{padding:16px;background:rgba(32,172,151,.075);border:1px solid rgba(32,172,151,.24);border-radius:15px;min-width:0}
+.row35 progress{display:block;width:100%;height:8px;accent-color:#12a38b}
+.ins35 input{max-width:100%}
