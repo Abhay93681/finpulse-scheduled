@@ -180,14 +180,15 @@ def training_state(asof,fit=False):
     paired_price=metrics(shadow,'price_probs'); paired_shadow=metrics(shadow,'shadow_probs')
     shadow_days=len({r['anchor'] for r in shadow})
     usable=[r for r in rows if len(json.loads(r['features']))==len(FEATURES)]
-    ready=len(usable)>=MIN_TRAIN and len(days)>=MIN_TRAIN_SESSIONS and {r['actual_direction'] for r in usable}==set(CLASSES)
+    usable_days={r['anchor'] for r in usable}
+    ready=len(usable)>=MIN_TRAIN and len(usable_days)>=MIN_TRAIN_SESSIONS and {r['actual_direction'] for r in usable}==set(CLASSES)
     gate=bool(ready and len(shadow)>=MIN_SHADOW and shadow_days>=MIN_SHADOW_SESSIONS
               and paired_shadow['log_loss']<paired_price['log_loss']*.98
               and paired_shadow['accuracy']>=paired_price['accuracy']
               and paired_shadow['balanced_accuracy'] is not None
               and paired_shadow['balanced_accuracy']>=paired_price['balanced_accuracy'])
     enabled=os.getenv('AUTO_LEARNING','true').lower()=='true'
-    report={'training_rows':len(usable),'training_sessions':len(days),'training_symbols':len({r['symbol'] for r in usable}),
+    report={'training_rows':len(usable),'training_sessions':len(usable_days),'classes':sorted({r['actual_direction'] for r in usable}),'training_symbols':len({r['symbol'] for r in usable}),
             'ready':ready,'enabled':enabled,'active':gate and enabled,'shadow_sessions':shadow_days,
             'price':paired_price,'challenger':paired_shadow,'min_train':MIN_TRAIN,
             'min_train_sessions':MIN_TRAIN_SESSIONS,'min_shadow':MIN_SHADOW,'min_shadow_sessions':MIN_SHADOW_SESSIONS,
@@ -251,7 +252,10 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
                 model='news-blend-v1'
             if selection is not None:
                 import v3
-                extra=v3.research(d)
+                try:extra=v3.research(d)
+                except Exception as err:
+                    log.warning('Long horizons unavailable %s %s',symbol,type(err).__name__)
+                    extra=({}, {})
                 try:
                     import audit34
                     extra[0].update(audit34.diagnostics(d))

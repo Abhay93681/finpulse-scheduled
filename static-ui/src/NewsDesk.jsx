@@ -62,7 +62,7 @@ export default function NewsDesk({data,d}){
  useEffect(()=>{const id=setInterval(()=>T(Date.now()),10000);return()=>{clearInterval(id);request.current?.abort()}},[])
  const companies=useMemo(()=>{
   const table=new Map()
-  for(const r of [...(d?.session?.rows||[]),...(data?.catalogue||[])]){
+  for(const r of (data?.catalogue?.length?data.catalogue:d?.session?.rows||[])){
    const id=r.symbol.replace(/\.NS$/,'')
    table.set(id,{id,name:r.name||id})
   }
@@ -80,7 +80,7 @@ export default function NewsDesk({data,d}){
   last.current=Date.now()
   const control=new AbortController();request.current=control
   B(true);M('Searching GDELT…')
-  const timer=setTimeout(()=>control.abort(),12000)
+  const timer=setTimeout(()=>control.abort(),6000)
   try{
    const terms=queryFor(stock).filter(x=>x.length>=3).map(x=>'"'+x.replace(/"/g,'')+'"')
    if(!terms.length)throw Error('Missing full company name')
@@ -135,7 +135,7 @@ export default function NewsDesk({data,d}){
  const label=conflict?'Mixed · no signal':sign==='No signal'||side==='unclear'?'No clear direction':sign==='UP'?'Upward lean':'Downward lean'
  const source=stock?'https://news.google.com/search?q='+encodeURIComponent('"'+short(stock.name)+'" shares when:3d')+'&hl=en-IN&gl=IN&ceid=IN:en':''
  return <div className="news33">
- <article className="brief"><div className="between"><h2><Newspaper size={18}/> Stock news</h2><small>Saved · {data?.asof?fmt(data.asof):'Waiting for update'}</small></div>
+ <article className="brief"><div className="between"><h2><Newspaper size={18}/> Stock news</h2><small>Scheduled RSS · {data?.rssCount??'—'} matches before merging · Saved · {data?.asof?fmt(data.asof):'Waiting for update'}</small></div>
  <div className="newsform">
  <label>Company or NSE ticker<input aria-label="News stock" placeholder="SBIN, Infosys, Tata Motors…" value={query} onChange={e=>reset(e.target.value)}/></label>
  <label>Headline keyword<input aria-label="Headline keyword" placeholder="Profit, order, RBI…" value={keyword} onChange={e=>{K(e.target.value);L(15)}}/></label>

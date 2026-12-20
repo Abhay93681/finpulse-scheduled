@@ -1,3 +1,4 @@
+import {Compare} from './Insights35'
 import React,{useState,useEffect} from 'react'
 const pct=x=>x==null?'—':(100*x).toFixed(1)+'%'
 const money=x=>Number.isFinite(x)?'₹'+x.toLocaleString('en-IN',{maximumFractionDigits:2}):'—'
@@ -17,7 +18,8 @@ function directory(data,d){
    map.set(key,{symbol:key,name:r.name||map.get(key)?.name||key,sector:r.sector||map.get(key)?.sector})
   }
  }
- return [...map.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol))
+ const valid=new Set((data?.catalogue||[]).map(x=>base(x.symbol)))
+ return [...map.values()].filter(r=>!valid.size||valid.has(r.symbol)).sort((a,b)=>a.symbol.localeCompare(b.symbol))
 }
 function matching(list,q){
  const key=norm(q)
@@ -36,18 +38,24 @@ function Brief({stock,data,d,hi=false,intent='overview'}){
  useEffect(()=>{const id=setInterval(()=>set(Date.now()),5000);return ()=>clearInterval(id)},[])
  const eq=x=>base(x.symbol)===stock.symbol
  const daily=d?.research?.stocks?.find(eq),session=d?.session?.rows?.find(eq),f=session?.forecast,price=data?.prices?.find(eq)
+ const track=d?.research?.coverage?.performance?.[stock.symbol+'.NS']
  const fresh=f&&Date.parse(f.asof)<=now&&Date.parse(f.expires)>now
  const p=daily?.horizons?.[1],day=d?.research?.anchor
  const recent=(data?.news||[]).filter(n=>n.symbols?.includes(stock.symbol)&&Date.parse(n.published)<=now&&now-Date.parse(n.published)<72*3600000)
  const news=recent.length?recent:session?.news?.length?session.news:daily?.headlines||[]
- const active=daily?.pending&&Date.parse(day+'T15:30:00+05:30')<=now&&now-Date.parse(day+'T15:30:00+05:30')<4*86400000
+ const end=new Date(day+'T15:30:00+05:30')
+ end.setUTCDate(end.getUTCDate()+1)
+ while([0,6].includes(end.getUTCDay()))end.setUTCDate(end.getUTCDate()+1)
+ const active=daily?.pending&&Date.parse(daily.created)<=now&&now<end.getTime()
  return <div className="detail"><h3>{stock.name} · {stock.symbol}</h3>
  <small>{stock.sector||'Sector unavailable'} · {price?money(price.close)+' · '+price.session:daily?money(daily.close)+' · '+day:'Daily price unavailable'}</small>
  {intent==='news'&&<p>{hi?'Neeche company se judi headlines hain.':'Matched headlines are shown below.'}</p>}
  {intent==='risk'&&<p>{hi?'Risk ka estimate purane returns par hai.':'Risk uses the spread of prior remaining-session returns.'}</p>}
+ {intent==='accuracy'&&<p>{stock.symbol} · {track?track.n+' verified · '+pct(track.accuracy)+' correct':'No verified outcomes for this stock'}</p>}
  {intent==='accuracy'&&<p>{hi?'Daily model ke sabhi verified results':'All verified daily outcomes'} · {d?.verified||0} · {pct(d?.accuracy)}</p>}
   {daily?.technical?.volatility!=null&&<p>20-session daily volatility · {pct(daily.technical.volatility)} · {daily.technical.range20||'Range unavailable'}</p>}
  {daily?.technical?.walk&&<p>Historical price test · {pct(daily.technical.walk.accuracy)} correct across {daily.technical.walk.n} samples. Live accuracy is tracked separately.</p>}
+ {['5','20'].includes(intent)&&<p role="status">{intent} sessions · {daily?.horizons[intent]?'↑ '+pct(daily.horizons[intent].up)+' · → '+pct(daily.horizons[intent].side)+' · ↓ '+pct(daily.horizons[intent].down)+' · '+day:'No estimate for this horizon in the saved batch.'}</p>}
  <h3>Intraday · {fresh?signal(f.probs):'No signal'}</h3>
  {fresh?<p>{date(f.asof)} IST · {money(f.price)} · ↑ {pct(f.probs.up)} · → {pct(f.probs.side)} · ↓ {pct(f.probs.down)} · {f.risk} risk · {f.model}</p>:<p>{hi?'Is stock ka fresh intraday forecast abhi nahi hai.':session?'No fresh eligible bar or insufficient history.':'Outside this intraday watchlist.'}</p>}
  <h3>{hi?'Agla session':'Next session'} · {active?signal(p):'No signal'}</h3>
@@ -59,10 +67,11 @@ function Brief({stock,data,d,hi=false,intent='overview'}){
 export function Assistant({data,d}){
  const [hi,H]=useState(true),[q,Q]=useState('SBIN'),[ask,A]=useState(''),[intent,I]=useState('overview')
  const list=directory(data,d),matches=matching(list,q)
- const [clarify,C]=useState('')
+ const [clarify,C]=useState(''),[compare,Pair]=useState([])
  const stock=matches.find(r=>norm(r.symbol)===norm(q))||(matches.length===1?matches[0]:null)
  function submit(e){
   e.preventDefault()
+  Pair([])
   const clean=t=>norm(t).replace(/[^a-z0-9&-]+/g,' ').trim()
   const text=' '+clean(ask)+' '
   const contains=term=>term&&text.includes(' '+term+' ')
@@ -72,20 +81,23 @@ export function Assistant({data,d}){
    return (x.symbol.length>=3&&contains(clean(x.symbol)))||(company.length>=5&&contains(company))||(x.symbol==='SBIN'&&contains('sbi'))
   })
   if(ambiguous){Q('Tata Motors');C('Tata Motors · Select TMCV or TMPV to continue.');return}
+  const explicit=candidates.filter(x=>contains(clean(x.symbol))||x.symbol==='SBIN'&&contains('sbi'))
+  if(explicit.length===2&&/\b(vs|versus|compare|comparison|aur|and)\b/i.test(ask)){C('');Pair(explicit.map(r=>r.symbol));return}
+  if(explicit.length===1&&candidates.length>1&&candidates.every(x=>x===explicit[0]||clean(explicit[0].name).includes(clean(x.name))))candidates.splice(0,candidates.length,explicit[0])
   if(candidates.length>1){C('Multiple matches. Select one ticker before continuing.');return}
   if(candidates.length===1)Q(candidates[0].symbol)
   else if(ask.trim()&&!/^(risk|news|accuracy|forecast|khabar|जोखिम|खबर|sahi)[ ?]*$/i.test(ask.trim())){
    C('Company unclear. Select the ticker and ask Risk, News, Forecast or Accuracy.');return
   }
   C('')
-  I(/risk|loss|nuksan|जोखिम/i.test(ask)?'risk':/news|khabar|खबर/i.test(ask)?'news':/accuracy|sahi|सही/i.test(ask)?'accuracy':'overview')
+  I(/20\s*(day|session|din)/i.test(ask)?'20':/5\s*(day|session|din)/i.test(ask)?'5':/risk|loss|nuksan|जोखिम/i.test(ask)?'risk':/news|khabar|खबर/i.test(ask)?'news':/accuracy|sahi|सही/i.test(ask)?'accuracy':'overview')
  }
  return <article><div className="between"><h2>AI research assistant</h2><button onClick={()=>H(!hi)}>{hi?'English':'Hinglish'}</button></div>
  <p>{hi?'Company select karo aur forecast, news, risk ya accuracy pucho.':'Select a company and ask about forecasts, news, risk or accuracy.'}</p>
- <small>Local answers from model outputs and saved headlines · Guided questions only · No external chat API</small>
- <form className="tools" onSubmit={submit}><input aria-label="Assistant stock" value={q} onChange={e=>{Q(e.target.value);C('');I('overview')}} list="companies" /><datalist id="companies">{matches.slice(0,30).map(x=><option key={x.symbol} value={x.symbol}>{x.name}</option>)}</datalist>
+ <small>Local answers from model outputs and saved headlines · Try “Compare SBI vs TCS” or “INFY 20 din” · No external chat API</small>
+ <form className="tools" onSubmit={submit}><input aria-label="Assistant stock" value={q} onChange={e=>{Q(e.target.value);C('');Pair([]);I('overview')}} list="companies" /><datalist id="companies">{matches.slice(0,30).map(x=><option key={x.symbol} value={x.symbol}>{x.name}</option>)}</datalist>
  <input aria-label="Research question" placeholder={hi?'SBIN ka risk kya hai?':'What is the risk?'} value={ask} onChange={e=>A(e.target.value)}/><button type="submit">Ask</button></form>
- {clarify?<p role="status">{clarify}</p>:stock?<Brief {...{stock,data,d,hi,intent}}/>:<p>{matches.length?'Select one ticker.':'No company found.'}</p>}</article>
+ {compare.length?<Compare symbols={compare} d={d}/>:clarify?<p role="status">{clarify}</p>:stock?<Brief {...{stock,data,d,hi,intent}}/>:<p>{matches.length?'Select one ticker.':'No company found.'}</p>}</article>
 }
 export function FundDesk({view}){
  const funds=view?.funds||{},[q,Q]=useState(''),[sip,S]=useState(5000),[rate,R]=useState(8),[years,Y]=useState(10)

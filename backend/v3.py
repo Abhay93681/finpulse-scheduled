@@ -5,6 +5,7 @@ from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from core import connect,now
 import adaptive_learning as a
+import coverage35
 import pandas as pd
 import numpy as np
 
@@ -59,11 +60,13 @@ def select(day):
     if not any(r["tier"] in (50,500) for r in rows):
         core=[r for r in rows if r["symbol"] in preferred or r["symbol"][:-3] in SECTOR]
         other=[r for r in rows if r not in core]
-        return (core[:90]+other[:30]+core[90:]+other[30:])[:max(0,120-used)]
+        return coverage35.arrange(core[:90]+other[:30]+core[90:]+other[30:])[:max(0,coverage35.capacity()-used)]
     first=[r for r in rows if r['tier']==50 or r['symbol'] in preferred]
     middle=[r for r in rows if r['tier']==500 and r['symbol'] not in preferred]
     rest=[r for r in rows if r['tier']==999 and r['symbol'] not in preferred]
-    return (first[:85]+middle[:20]+rest[:15]+first[85:]+middle[20:]+rest[15:])[:max(0,120-used)]
+    # Retain a broad-market allocation when the index lists are present.
+    quota=max(15,coverage35.capacity()//5)
+    return coverage35.arrange(first+rest[:quota]+middle+rest[quota:])[:max(0,coverage35.capacity()-used)]
 
 def aliases(symbol,name):
     if symbol=='ITC.NS':return ['ITC','ITC Limited']
@@ -163,7 +166,7 @@ def run(day):
     mode=indices()
     rows=select(day)
     cache={}
-    deadline=time.monotonic()+950
+    deadline=time.monotonic()+1500
     def hist(s,**kw):
         if s not in cache:
             if time.monotonic()>deadline:raise TimeoutError('Batch time budget')
@@ -181,7 +184,15 @@ def run(day):
     try:
         dates=list(a.clean_bars(hist('^NSEI'),day).session)
     except Exception:print('Benchmark unavailable, longer horizon checks deferred')
-    print(a.verify_adaptive(history=hist,batch=240,calendar=dates))
+    # Reserve time for today's high-priority data, even with a settlement backlog.
+    for row in rows:
+        if row['symbol'] not in ('SBIN.NS','TCS.NS'):continue
+        try:hist(row['symbol'])
+        except Exception as exc:print('Priority retry scheduled',row['symbol'],type(exc).__name__)
+    def settle_history(symbol,**kw):
+        if time.monotonic()>deadline-750 and symbol not in cache:raise TimeoutError('Verification deferred')
+        return hist(symbol,**kw)
+    if dates:print(a.verify_adaptive(history=settle_history,batch=2*coverage35.capacity(),calendar=dates))
     if dates:
         with closing(connect()) as c,c:
             pending=c.execute("""SELECT f.* FROM fp_long f LEFT JOIN fp_results o USING(symbol,anchor,h)
@@ -190,21 +201,28 @@ def run(day):
         for r in pending:
             if r['anchor'] in dates and len(dates)-dates.index(r['anchor'])>r['h']:due.setdefault(r['symbol'],[]).append(r)
         for s,group in due.items():
-            if time.monotonic()>deadline-400:break
+            if time.monotonic()>deadline-650:break
             try:
                 d=a.clean_bars(hist(s),day)
                 if not d.empty:
                     with closing(connect()) as c,c:settle(c,group,dates,d)
             except Exception as e:print('Long check deferred',s,type(e).__name__)
     if not rows:return
-    ok,method=gather(rows)
+    ok,method=gather(rows[:120])
     def fetch(s,**kw):
-        if time.monotonic()>deadline:raise TimeoutError('Time limit')
+        if time.monotonic()>deadline and s not in cache:raise TimeoutError('Time limit')
         with closing(connect()) as c,c:c.execute('INSERT OR REPLACE INTO fp_rotation VALUES(?,?)',(s,day))
+        if s in ('SBIN.NS','TCS.NS'):
+            try:
+                d=a.clean_bars(hist(s),day)
+                if len(d)>=180 and d.session.iloc[-1]==day:return cache[s]
+            except Exception:pass
+            cache.pop(s,None)
+            time.sleep(1)
         return hist(s)
     print(a.record_adaptive(history=fetch,selection=rows,feed_ok=ok))
     with closing(connect()) as c,c:
-        c.execute('INSERT OR REPLACE INTO fp_runs VALUES(?,?)',(day,json.dumps(dict(index=mode,queries=len(rows),feeds=len(ok),method=method))))
+        c.execute('INSERT OR REPLACE INTO fp_runs VALUES(?,?)',(day,json.dumps(dict(index=mode,limit=coverage35.capacity(),queries=min(120,len(rows)),feeds=len(ok),method=method))))
         c.execute("DELETE FROM prices WHERE session < date(?, '-400 days')",(day,))
 
 def snapshot(c,state):

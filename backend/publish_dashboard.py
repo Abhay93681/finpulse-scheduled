@@ -10,6 +10,8 @@ def export(folder,session=None):
     with closing(core.connect()) as c:
         research=v3.snapshot(c,state)
         catalogue=[dict(r) for r in c.execute('SELECT u.symbol,u.name,i.sector FROM market_universe u LEFT JOIN fp_index i USING(symbol) ORDER BY u.symbol')]
+        import coverage35
+        research['coverage']=coverage35.status(c,state,research['stocks'],catalogue)
         histories={}
         for symbol, in c.execute('SELECT symbol FROM prices GROUP BY symbol ORDER BY max(session) DESC,symbol LIMIT 500'):
             histories[symbol]=[dict(r) for r in c.execute('SELECT session,close FROM prices WHERE symbol=? ORDER BY session DESC LIMIT 252',(symbol,))][::-1]
@@ -37,7 +39,8 @@ if __name__=='__main__':
         token=os.environ['FP_TOKEN']
         _,state=load(HfApi(token=token),os.environ['HF_DATASET'],token)
         export(folder,state.get('view'))
-        import audit34
+        import audit34,coverage35
+        coverage35.publish_funds(folder)
         catalogue=json.loads((folder/'snapshot.json').read_text(encoding='utf8'))['overview']['catalogue']
         try:
             fallback=audit34.rss_cache(catalogue,dt.datetime.now(dt.timezone.utc))
@@ -45,4 +48,13 @@ if __name__=='__main__':
             print('RSS fallback unavailable',type(exc).__name__)
             fallback={'news':[],'checked':[]}
         (folder/'rss34.json').write_text(json.dumps(fallback),encoding='utf8')
-        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 3.4 dashboard')
+        # Merge fresh scheduled news for all clients before any browser API request.
+        snap=json.loads((folder/'snapshot.json').read_text(encoding='utf8'))
+        from news33 import key
+        o=snap['overview']
+        merged={key(n['title']):n for n in o['news']}
+        for n in fallback['news']:merged.setdefault(key(n['title']),n)
+        o['news']=sorted(merged.values(),key=lambda r:r['published'],reverse=True)[:2000]
+        o['rssCount']=len(fallback['news'])
+        (folder/'snapshot.json').write_text(json.dumps(snap,allow_nan=False),encoding='utf8')
+        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 3.5 dashboard')
