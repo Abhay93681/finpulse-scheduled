@@ -24,9 +24,11 @@ export default function NewsForecast({d,compact=false}){
  const e=s.event36,p=e?.version===40?e.preview39:null
  const rows=[...(p?[['Price',e.base],['+ News',p]]:[]),['Published',s.horizons?.[1]],...(!compact&&term?[['5 sessions',s.horizons?.[5]],['20 sessions',s.horizons?.[20]]]:[])]
  const symbol=s.symbol.split('.')[0]
+ const conflict=symbol==='TCS'&&(s.headlines||[]).some(h=>/\b(?:Tecsys|Container Store|TCS\s*:\s*(?:CA|US)|TCS\.(?:TO|L)|(?:TSX|TSXV|NYSE|NASDAQ|LSE)\s*:\s*TCS)\b/i.test(h.title))
  const links=(s.headlines||[]).filter(h=>/^https:\/\//i.test(h.url))
  return <section className="event40" key={s.symbol}>
  <b>{symbol} · ₹{s.close.toFixed(2)}</b> <small>{s.name||''}</small>
+ {conflict&&<p role="alert">Foreign ticker detected in archived evidence. Treat this news comparison as unreliable. Saved history is unchanged.</p>}
  <p>{p?e.events.join(' · '):(e?.reason||'No qualifying event')+' · No separate news forecast.'} · {s.matched||0} matching headlines · {s.pending?'Pending':'Archived'}</p>
  <div className="grid40"><small>Forecast</small><small>Up</small><small>Side</small><small>Down</small>
  {rows.map(([k,v])=><React.Fragment key={k}><b>{k}</b>{['up','side','down'].map(z=><span key={z}>{pct(v?.[z])}</span>)}</React.Fragment>)}</div>

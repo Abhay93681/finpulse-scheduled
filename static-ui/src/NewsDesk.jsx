@@ -14,6 +14,7 @@ const safe=url=>{try{return new URL(url).protocol==='https:'}catch{return false}
 const aliases={BEL:['Bharat Electronics'],SBIN:['SBI'],TCS:['Tata Consultancy Services'],INFY:['Infosys'],RELIANCE:['Reliance Industries'],BHARTIARTL:['Airtel']}
 const noise=/\b(NBA|Milwaukee Bucks|Gary Trent|Trent Alexander|Trent Bridge|Nottingham Trent|Trent University|Trent Boult|Premier League|IPL auction|cricket score|Siemens AG CDR)\b|SMNS\/CAD|stock price (&|and) chart|share price (today|[-:]?\s*live)|live share price|stock price today|rrb ntpc|admit card|stock screener|stock price chart/i
 function fits38(id,title){
+ if(id==='TCS'&&/\b(?:Tecsys|Container Store|TCS\s*:\s*(?:CA|US)|TCS\.(?:TO|L)|(?:TSX|TSXV|NYSE|NASDAQ|LSE)\s*:\s*TCS)\b/i.test(title))return false
  if(id==='BANKINDIA'&&!/\b(bank of india|bankindia)\b/i.test(title.replace(/\bstate bank of india\b/gi,'')))return false
  const t=title.split(' - ')[0]
  if(id==='BEL')return /\bBharat Electronics\b|\bBEL (?:shares?|stock|profit|Q[1-4]|wins|secures|bags|receives|gets|orders?|results|earnings)\b|\bNSE:? *BEL\b/i.test(t)&&!/\bBEL (?:Fuse|Group|Canada)\b/i.test(t)

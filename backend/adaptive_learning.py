@@ -29,6 +29,7 @@ def stamp(t):
 def init_adaptive():
     with closing(connect()) as c,c:
         c.executescript("""
+        CREATE TABLE IF NOT EXISTS fp_open34(symbol TEXT,anchor TEXT,entry REAL,PRIMARY KEY(symbol,anchor));
         CREATE TABLE IF NOT EXISTS adaptive_forecasts(
           symbol TEXT NOT NULL, anchor TEXT NOT NULL, created TEXT NOT NULL,
           close REAL NOT NULL, direction TEXT NOT NULL, features TEXT NOT NULL,
@@ -245,7 +246,8 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
     import news33
     import news36
     with closing(connect()) as db:
-        import feedback43
+        import feedback43,forward44
+        w44=forward44.report(db,start)['weights'] if report['enabled'] else None
         offsets,_=feedback43.state(db,start) if report['enabled'] else ({},None)
         comparison=news33.table(db,start)
         event_report=news36.report(db,start)
@@ -301,6 +303,8 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
                     model+='+cal41'
             # Never overwrite a published probability with this unvalidated experiment.
             trial43=feedback43.predict(offsets,chosen,event.get('strength',0))
+            if w44:
+                headlines['forward44']=forward44.freeze(d,chosen,trial43,event,w44)
             if trial43:headlines['online43']=trial43
             created=get_time()
             if created.astimezone(IST).date()!=local.date():break

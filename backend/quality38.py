@@ -16,6 +16,7 @@ RULES={
 def eligible(sym,title):
     s=sym.split('.')[0]
     t=title.rsplit(' - ',1)[0]
+    if s=='TCS' and re.search(r'\b(?:Tecsys|Container Store|TCS\s*:\s*(?:CA|US)|TCS\.(?:TO|L)|(?:TSX|TSXV|NYSE|NASDAQ|LSE)\s*:\s*TCS)\b',title,re.I):return False
     if OFF.search(t):return False
     if s=='BEL' and re.search(r'\bBEL (?:Fuse|Group|Canada)\b',t,re.I):return False
     if s=='TITAN' and re.search(r'\btitan (?:minerals|international|machinery|pharmaceuticals)\b',t,re.I):return False

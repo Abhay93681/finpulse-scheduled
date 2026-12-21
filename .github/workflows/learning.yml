@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['backend/research40.py', '.github/workflows/learning.yml']
+    paths: ['backend/forward44.py', 'backend/research40.py', '.github/workflows/learning.yml']
   schedule:
     # IST 16:17, 18:17; gap checks 19:29, 21:41 and 22:46
     - cron: '47 10,12 * * 1-5'

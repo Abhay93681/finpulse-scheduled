@@ -8,8 +8,9 @@ def export(folder,session=None):
     v3.init()
     state=a.overview(limit=5000)
     with closing(core.connect()) as c:
-        import schedule43,feedback43
+        import schedule43,feedback43,forward44
         research=v3.snapshot(c,state)
+        research['forward44']=forward44.report(c,a.clock())
         research['schedule43']=schedule43.status()
         research['paper43']=feedback43.paper(c,a.clock())
         research['feedback43']=feedback43.state(c,a.clock())[1]
