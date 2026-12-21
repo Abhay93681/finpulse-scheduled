@@ -39,6 +39,10 @@ def tags(lookup,title):
     for i in range(len(words)):
         for j in range(i+1,min(len(words),i+10)+1):
             syms.update(lookup.get(' '.join(words[i:j]),()))
+    # Avoid matching Bank of India inside State Bank of India.
+    if 'BANKINDIA' in syms:
+        rest=re.sub(r'\bstate bank of india\b','',key(title))
+        if not re.search(r'\b(bank of india|bankindia)\b',rest):syms.discard('BANKINDIA')
     return sorted(s for s in syms if relevant(s,title))
 
 def index(rows,catalogue,session,now):

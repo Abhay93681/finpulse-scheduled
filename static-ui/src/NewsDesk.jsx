@@ -14,6 +14,7 @@ const safe=url=>{try{return new URL(url).protocol==='https:'}catch{return false}
 const aliases={SBIN:['SBI'],TCS:['Tata Consultancy Services'],INFY:['Infosys'],RELIANCE:['Reliance Industries'],BHARTIARTL:['Airtel']}
 const noise=/\b(NBA|Milwaukee Bucks|Gary Trent|Trent Alexander|Trent Bridge|Nottingham Trent|Trent University|Trent Boult|Premier League|IPL auction|cricket score|Siemens AG CDR)\b|SMNS\/CAD|stock price (&|and) chart|share price (today|[-:]?\s*live)|live share price|stock price today|rrb ntpc|admit card|stock screener|stock price chart/i
 function fits38(id,title){
+ if(id==='BANKINDIA'&&!/\b(bank of india|bankindia)\b/i.test(title.replace(/\bstate bank of india\b/gi,'')))return false
  const t=title.split(' - ')[0]
  if(id==='TRENT')return /\b(Trent (Ltd|Limited|shares?|stock|profit|results|Q[1-4])|Westside|Zudio|Tata Group|NSE:? *Trent)\b/i.test(t)&&/shares?|stocks?|BSE|NSE|profit|dividend|revenue|earnings|results|quarter|Q[1-4]|guidance|margin|EBITDA|PAT|contract|board|stake|SEBI|crore|₹/i.test(t)
  if(id==='TCS'&&/tax collected at source|TDS|LRS|foreign remittance|income tax/i.test(t)&&!/Tata Consultancy/i.test(t))return false
@@ -46,7 +47,7 @@ function fromWeb(raw,stock,companies){
   const published=String(a.seendate||'').replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/,'$1-$2-$3T$4:$5:$6Z')
   if(!Number.isFinite(Date.parse(published)))return []
   const symbols=[stock.id]
-  for(const [id,names] of others)if(names.some(n=>text.includes(' '+n+' ')))symbols.push(id)
+  for(const [id,names] of others)if(fits38(id,title)&&names.some(n=>text.includes(' '+n+' ')))symbols.push(id)
   if(['TMPV','TMCV'].includes(stock.id)&&text.includes(' tata motors ')&&!text.includes(' '+norm(stock.id)+' ')){
    const sibling=stock.id==='TMPV'?'TMCV':'TMPV'
    if(!symbols.includes(sibling))symbols.push(sibling)

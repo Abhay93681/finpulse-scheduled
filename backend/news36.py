@@ -18,10 +18,12 @@ def import_cache(c,state,at):
 
 def event(title):
     t=key(title)
-    if re.search(r'\b(rumou?rs?|might|not|may|could|denies|expected|likely|considering|plans to|reportedly|target price|preview|forecast|estimates?|unconfirmed|no evidence)\b',t) or '?' in title:return 'uncertain',0
+    if re.search(r'\b(no|never|fails?|failed|unlikely|denied|fake|denial|if|unverified|reportedly|would|might|eyes|seeks|proposed|without|rumou?rs?|might|not|may|could|denies|expected|likely|considering|plans to|reportedly|target price|preview|forecast|estimates?|unconfirmed|no evidence)\b',t) or '?' in title:return 'uncertain',0
+    t=re.sub(r'\b(profit|earnings|pat) (?:has |is )?(?:increased|jumped|rose|surged|grew|jump|rise|growth|surge|soars|soared)\b',r'\1 rises',t)
+    t=re.sub(r'\b(profit|earnings|pat) (?:has |is )?(?:declined|fell|fall|drop|dropped|slumped|plunged|slides|slumps|plunges|decline)\b',r'\1 falls',t)
     tests=[
         ('earnings',r'(?:net profit|profit|pat|earnings) (?:up|rises|surges|jumps|grows|doubles|increases|climbs)',r'(?:net profit|profit|pat|earnings) (?:down|falls|slips|drops|declines|shrinks)|posts net loss'),
-        ('order',r'(?:wins|secures|bags|receives) (?:\w+ ){0,7}(?:contract|orders?|deal)',r'loses (?:a )?(?:contract|order)|order (?:cancelled|cancellation)'),
+        ('order',r'(?:wins|won|secures|secured|bags|bagged|receives|received) (?:\w+ ){0,7}(?:contract|orders?|deal)',r'loses (?:a )?(?:contract|order)|order (?:cancelled|cancellation)'),
         ('guidance',r'(?:raises|lifts) (?:\w+ ){0,2}(?:guidance|outlook)',r'(?:cuts|lowers) (?:\w+ ){0,2}(?:guidance|outlook)|profit warning'),
         ('regulatory',r'(?:gets|receives|wins) (?:\w+ ){0,4}approval',r'penalty imposed|imposes penalty|regulatory penalty|licen[cs]e revoked|loan default'),
         ('credit',r'credit rating upgraded',r'credit rating downgraded')]
@@ -95,6 +97,9 @@ def report(c,at):
 
 def freeze(items,at,price,report):
     e=evidence(items,at)
+    from impact39 import make_trial
+    trial39=make_trial(price,items,at)
+    e['preview39']=trial39['after'] if trial39['strength'] else None
     beta=report['beta']
     e.update(at=at.isoformat(),base=price,trial=adjust(price,beta*e['strength']) if beta and e['strength'] else None)
     return e

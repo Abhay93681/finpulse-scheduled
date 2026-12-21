@@ -128,6 +128,8 @@ def scan(symbol,t):
         except Exception as exc:print(symbol,'bars',type(exc).__name__)
     return symbol,news,ok,groups
 
+CATALOGUE=[]
+
 def update(state,t):
     records=state.setdefault('records',[])
     global NEWS_TARGETS
@@ -135,6 +137,7 @@ def update(state,t):
     priority={s.strip().upper().removesuffix('.NS') for s in os.getenv('NEWS_PRIORITY','').split(',')}
     NEWS_TARGETS=set(sorted(NAMES,key=lambda s:cache.get(s,{}).get('checked',''))[:24])
     NEWS_TARGETS.update(sorted(priority & set(NAMES))[:10])
+    if t.weekday()<5 and 555<=t.hour*60+t.minute<=615:NEWS_TARGETS=set(NAMES)
     NEWS_TARGETS.update({'SBIN','TCS','RELIANCE','INFY','HDFCBANK'} & set(NAMES))
     with ThreadPoolExecutor(max_workers=4) as pool:
         indices=[r for r in pool.map(index_row,GLOBAL) if r]
@@ -157,8 +160,15 @@ def update(state,t):
         f=forecast(groups,done)
         rows.append(dict(symbol=s,name=NAMES[s],sector=smart.SECTOR.get(s,'Other'),news=news,feed=ok,
                          checked=cache.get(s,{}).get('checked'),forecast=f))
+    from news33 import lookup_for,tags
+    import impact39
+    lookup=lookup_for(CATALOGUE or [dict(symbol=s+'.NS',name=name) for s,name in NAMES.items()])
+    for r in rows:
+        r['news']=[n for n in r['news'] if tags(lookup,n['title'])==[r['symbol']]]
     smart.context(rows,indices)
     learning=smart.learn(records,rows,str(done.date()))
+    impact=impact39.compare(records,done)
+    for r in rows:impact39.apply(r,lookup,done,impact)
     existing={(r['symbol'],r['asof']):r for r in records if r['day']==str(done.date())}
     for row in rows:
         s,f=row['symbol'],row['forecast']
@@ -169,7 +179,7 @@ def update(state,t):
 
     verified=[r for r in records if r.get('actual') and r['call']!='tie']
     signals=[r for r in verified if r.get('signal') in ('up','down')]
-    state['view']=dict(learning=learning,signalCount=len(signals),signalCorrect=sum(r['call']==r['actual'] for r in signals),
+    state['view']=dict(impact39=impact,learning=learning,signalCount=len(signals),signalCorrect=sum(r['call']==r['actual'] for r in signals),
         funds=state.get('funds',{}),at=done.isoformat(),phase=phase(done),indices=indices,rows=rows,
         total=len(records),verified=len(verified),correct=sum(r['actual']==r['call'] for r in verified),
         recent=[{k:r[k] for k in ('symbol','asof','price','call','actual','end_price')} for r in verified[-12:]][::-1])
@@ -199,6 +209,7 @@ if __name__=='__main__':
         restore(db,revision=rev)
         with closing(sqlite3.connect(db)) as c:
             for s,name in c.execute('SELECT symbol,name FROM market_universe'):
+                CATALOGUE.append(dict(symbol=s,name=name))
                 if name and s.removesuffix('.NS') in NAMES:NAMES[s.removesuffix('.NS')]=name
     current=clock()
     if not state.get('funds',{}).get('items') or (current.hour>=16 and state.get('funds',{}).get('at','')[:10]!=str(current.date())):
