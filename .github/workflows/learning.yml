@@ -5,10 +5,11 @@ on:
     branches: [main]
     paths: ['backend/research40.py', '.github/workflows/learning.yml']
   schedule:
-    # FinPulse 4.0 automatic recovery
-    # Weekdays IST 16:17, 18:17 and recovery at 21:41
+    # IST 16:17, 18:17; gap checks 19:29, 21:41 and 22:46
     - cron: '47 10,12 * * 1-5'
     - cron: '11 16 * * 1-5'
+    - cron: '59 13 * * 1-5'
+    - cron: '16 17 * * 1-5'
 permissions:
   contents: read
 jobs:
@@ -52,7 +53,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - name: Check saved forecasts before late recovery
         id: recovery
-        if: github.event.schedule == '11 16 * * 1-5'
+        if: github.event_name == 'schedule' && github.event.schedule != '47 10,12 * * 1-5'
         env:
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
@@ -108,13 +109,14 @@ jobs:
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
       - if: steps.recovery.outputs.saved != 'yes'
+        name: Run python backend/cloud.py
         run: python backend/cloud.py
         env:
           MF_SCHEMES: ${{ vars.MF_SCHEMES }}
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
           ENABLE_FINBERT: ${{ vars.ENABLE_FINBERT }}
-          FP_DAILY_LIMIT: ${{ vars.FP_DAILY_LIMIT || '500' }}
+          FP_DAILY_LIMIT: ${{ vars.FP_DAILY_LIMIT || '600' }}
           DAILY_PRIORITY: ${{ vars.DAILY_PRIORITY }}
           FP_BROAD: '1'
           AUTO_LEARNING: 'true'

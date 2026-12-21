@@ -179,6 +179,7 @@ export default function NewsDesk({data,d}){
  return <div className="news33">
  <article className="brief"><div className="between"><h2><Newspaper size={18}/> Stock news</h2><small>Scheduled RSS · {data?.rssCount??'—'} matches before merging · Saved · {data?.asof?fmt(data.asof):'Waiting for update'}</small></div>
  <p>{pulse?<>{now-Date.parse(pulse.at)>5400000?'Older news snapshot':'News snapshot'} · {fmt(pulse.at)} · {freshRows.length} matches before merging</>:'News snapshot pending'}{delayed?' · Update unavailable, using saved sources':''}</p>
+ {pulse&&Number.isFinite(pulse.received)&&<p>Latest check · {pulse.received} retrieved, {pulse.retained} retained from earlier feeds. Article dates stay unchanged.</p>}
  {pulse&&<details><summary>News source status</summary>{Object.entries(pulse.status||{}).map(([k,v])=><div key={k}>{k} · {String(v)}</div>)}</details>}
  <div className="newsform">
  <label>Company or NSE ticker<input aria-label="News stock" placeholder="SBIN, Infosys, Tata Motors…" value={query} onChange={e=>reset(e.target.value)}/></label>

@@ -10,6 +10,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  actions: read
 concurrency: finpulse-dashboard
 jobs:
   publish:
@@ -32,4 +33,5 @@ jobs:
         env:
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
+          FP_ACTIONS_READ: ${{ github.token }}
           SPACE_TOKEN: ${{ secrets.HF_SPACE_TOKEN }}

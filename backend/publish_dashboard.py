@@ -8,7 +8,11 @@ def export(folder,session=None):
     v3.init()
     state=a.overview(limit=5000)
     with closing(core.connect()) as c:
+        import schedule43,feedback43
         research=v3.snapshot(c,state)
+        research['schedule43']=schedule43.status()
+        research['paper43']=feedback43.paper(c,a.clock())
+        research['feedback43']=feedback43.state(c,a.clock())[1]
         catalogue=[dict(r) for r in c.execute('SELECT u.symbol,u.name,i.sector FROM market_universe u LEFT JOIN fp_index i USING(symbol) ORDER BY u.symbol')]
         import coverage35
         research['coverage']=coverage35.status(c,state,research['stocks'],catalogue)
@@ -58,4 +62,4 @@ if __name__=='__main__':
         o['news']=sorted(merged.values(),key=lambda r:r['published'],reverse=True)[:2000]
         o['rssCount']=len(fallback['news'])
         (folder/'snapshot.json').write_text(json.dumps(snap,allow_nan=False),encoding='utf8')
-        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 4.2 dashboard')
+        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 4.3 dashboard')

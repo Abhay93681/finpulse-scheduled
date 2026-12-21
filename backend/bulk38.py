@@ -19,12 +19,20 @@ def parse(data,day,minimum=500):
     if len(records)<minimum:raise ValueError('Incomplete or wrong-date NSE report')
     return list(records.values())
 
+def request_report(url,timeout):
+    import requests
+    try:
+        return requests.get(url,timeout=(5,timeout))
+    except requests.Timeout:
+        time.sleep(2)
+        return requests.get(url,timeout=(7,timeout+10))
+
 def download(day):
     import requests
     stamp=dt.date.fromisoformat(day).strftime('%d%m%Y')
     url='https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_'+stamp+'.csv'
     try:
-        r=requests.get(url,timeout=(4,10))
+        r=request_report(url,12)
         r.raise_for_status()
         if r.content.startswith(b'PK'):
             return udiff(r.content,day)
@@ -35,7 +43,7 @@ def download(day):
         print('Full report failed',day,status or type(exc).__name__,'trying common CM')
     tag=day.replace('-','')
     url=f'https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{tag}_F_0000.csv.zip'
-    r=requests.get(url,timeout=(4,12))
+    r=request_report(url,15)
     r.raise_for_status()
     return udiff(r.content,day)
 
@@ -73,7 +81,7 @@ def cache(dates,day,deadline):
                 print('NSE report unavailable',date,type(e).__name__,getattr(getattr(e,'response',None),'status_code',''))
                 last_error=date+' '+problem(e)
                 failures+=1
-                if getattr(getattr(e,'response',None),'status_code',0) in (401,403,429):break
+                if getattr(getattr(e,'response',None),'status_code',0) in (401,403,429) or 'Timeout' in type(e).__name__:break
             time.sleep(1)
         c.execute('DELETE FROM bulk38 WHERE d<?',(wanted[0],))
         ready=len(known.intersection(wanted))

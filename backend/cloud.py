@@ -78,8 +78,8 @@ def batch():
     with closing(core.connect()) as c,c:
         c.execute("DELETE FROM news WHERE fetched<?",(a.stamp(a.clock()-dt.timedelta(days=10)),))
         c.execute("INSERT INTO jobs(name,started,finished,status,detail) VALUES(?,?,?,?,?)",
-            ('scheduled_run',core.now(),core.now(),'success','Trigger: '+trigger))
+            ('scheduled_run',core.now(),core.now(),'success' if daily else 'empty','Trigger: '+trigger))
     publish(core.DB,info.sha)
-    if not a.overview()['today_count']:raise RuntimeError('No forecasts for today. Check holiday or upstream data availability.')
+    if not daily:raise RuntimeError('No forecasts for today. Check holiday or upstream data availability.')
 
 if __name__=='__main__':batch()

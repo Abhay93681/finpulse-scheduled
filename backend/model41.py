@@ -74,5 +74,5 @@ def freeze(info,p,enabled):
 
 def allowance():
     import os
-    try:return max(10,min(500,int(os.getenv('FP_DAILY_LIMIT') or 500)))
+    try:return max(10,min(600,int(os.getenv('FP_DAILY_LIMIT') or 500)))
     except ValueError:return 300

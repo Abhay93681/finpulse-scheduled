@@ -178,7 +178,9 @@ def run(day):
     cache={}
     deadline=time.monotonic()+1500
     bulk=None
+    paused=False
     def hist(s,**kw):
+        nonlocal paused
         if bulk is not None and s!='^NSEI' and s not in cache:
             bars=bulk.history(s,kw.get('start'))
             if bars is not None:return bars
@@ -187,7 +189,13 @@ def run(day):
             bulk.left-=1
         if s not in cache:
             if time.monotonic()>deadline:raise TimeoutError('Batch time budget')
-            raw=a.source_history(s,period='2y')
+            if paused:raise TimeoutError('Individual provider rate limit')
+            try:raw=a.source_history(s,period='2y')
+            except Exception as exc:
+                if 'RateLimit' in type(exc).__name__ or '429' in str(exc):
+                    paused=True
+                    print('Rate limit: stopping individual prices for this batch')
+                raise
             if raw.empty:raise ValueError('Daily feed returned no rows')
             cache[s]=raw
             try:
@@ -249,7 +257,9 @@ def run(day):
                 if not d.empty:
                     with closing(connect()) as c,c:settle(c,group,dates,d)
             except Exception as e:print('Long check deferred',s,type(e).__name__)
-    if not rows:return
+    if not rows:
+        print('No new symbols. Verifications still processed.')
+        return
     # Include names with timely headlines in the fallback budget, after core names.
     import news33
     lookup=news33.lookup_for(rows)
@@ -265,6 +275,7 @@ def run(day):
         for s in ('SBIN.NS','TCS.NS'):
             if s in cache and cache[s].empty:cache.pop(s,None)
     def fetch(s,**kw):
+        if paused and s not in cache and not (bulk and bulk.complete(s)):raise TimeoutError('Provider paused')
         if time.monotonic()>deadline and s not in cache:raise TimeoutError('Time limit')
         with closing(connect()) as c,c:c.execute('INSERT OR REPLACE INTO fp_rotation VALUES(?,?)',(s,day))
         if s in ('SBIN.NS','TCS.NS'):
@@ -282,13 +293,18 @@ def run(day):
             s=row['symbol']
             if s in cache or s in ('SBIN.NS','TCS.NS','BEL.NS') or bulk.complete(s):ready.append(row)
             else:missing.append(row)
+        # Previously failed rows must not consume the first slots on every recovery run.
+        with closing(connect()) as c:
+            tried={row[0] for row in c.execute("SELECT symbol FROM adaptive_attempts WHERE anchor=? AND kind='record' AND status='unavailable'",(day,))}
+        missing.sort(key=lambda row:row['symbol'] in tried)
         # Cached outcomes do not require another provider request. Keep the budget
         # available for unseen symbols and never retry unavailable rows indefinitely.
-        rows=ready+missing[:bulk.left]
+        rows=ready+([] if paused else missing[:bulk.left])
         rows.sort(key=lambda r:r['symbol'] not in ('SBIN.NS','TCS.NS','BEL.NS'))
+    fetch.defer=lambda s: (paused or time.monotonic()>deadline) and s not in cache and not (bulk and bulk.complete(s))
     print(a.record_adaptive(history=fetch,selection=rows,feed_ok=ok))
     with closing(connect()) as c,c:
-        c.execute('INSERT OR REPLACE INTO fp_runs VALUES(?,?)',(day,json.dumps(dict(index=mode,archiveStatus=bulk.status if bulk else 'Bulk disabled',bulkDays=bulk.days if bulk else 0,bulkSymbols=len(bulk.used) if bulk else 0,limit=coverage35.capacity(),queries=min(120,len(rows)),feeds=len(ok),method=method))))
+        c.execute('INSERT OR REPLACE INTO fp_runs VALUES(?,?)',(day,json.dumps(dict(index=mode,pricePaused=paused,archiveStatus=bulk.status if bulk else 'Bulk disabled',bulkDays=bulk.days if bulk else 0,bulkSymbols=len(bulk.used) if bulk else 0,limit=coverage35.capacity(),queries=min(120,len(rows)),feeds=len(ok),method=method))))
         c.execute("DELETE FROM prices WHERE session < date(?, '-400 days')",(day,))
 
 def snapshot(c,state):

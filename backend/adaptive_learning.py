@@ -245,6 +245,8 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
     import news33
     import news36
     with closing(connect()) as db:
+        import feedback43
+        offsets,_=feedback43.state(db,start) if report['enabled'] else ({},None)
         comparison=news33.table(db,start)
         event_report=news36.report(db,start)
         import model41
@@ -258,6 +260,7 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
     saved=0; failures=0
     for row in rows:
         symbol=row['symbol']
+        if getattr(history,'defer',lambda s:False)(symbol):continue
         if get_time().astimezone(IST).date()!=local.date():break
         try:
             d=clean_bars(history(symbol,period='2y'),anchor)
@@ -296,6 +299,9 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
                 if pair['active']:
                     chosen=pair['trial']
                     model+='+cal41'
+            # Never overwrite a published probability with this unvalidated experiment.
+            trial43=feedback43.predict(offsets,chosen,event.get('strength',0))
+            if trial43:headlines['online43']=trial43
             created=get_time()
             if created.astimezone(IST).date()!=local.date():break
             with closing(connect()) as c,c:

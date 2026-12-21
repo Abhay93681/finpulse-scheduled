@@ -25,8 +25,8 @@ def sources():
         yield label,'https://news.google.com/rss/search',dict(q='('+terms+') (NSE OR BSE OR shares) India when:1d',hl='en-IN',gl='IN',ceid='IN:en')
     # Optional providers have a small hourly budget on the news runner.
     if os.getenv('GITHUB_ACTIONS') and (os.getenv('HF_DATASET') or os.getenv('FP_NEWS_SLOT','').startswith('37 ')):return
-    yield 'Yahoo','https://feeds.finance.yahoo.com/rss/2.0/headline',dict(s=','.join(x+'.NS' for x in symbols),region='IN',lang='en-IN')
-    yield 'GDELT','https://api.gdeltproject.org/api/v2/doc/doc',dict(query='("Indian stocks" OR "Indian shares" OR "State Bank of India" OR "Tata Consultancy Services") sourcelang:english',mode='artlist',format='json',timespan='12h',sort='datedesc',maxrecords=35)
+    yield 'Yahoo','https://feeds.finance.yahoo.com/rss/2.0/headline',dict(s=symbols[dt.datetime.now(UTC).hour%len(symbols)]+'.NS',region='IN',lang='en-IN')
+    yield 'GDELT','https://api.gdeltproject.org/api/v2/doc/doc',dict(query='("Indian stocks" OR "Indian shares" OR "State Bank of India" OR "Tata Consultancy Services") sourcelang:english',mode='artlist',format='json',timespan='6h',sort='datedesc',maxrecords=20)
 
 def valid(items,now):
     found={}
@@ -86,7 +86,10 @@ def ingest(c,packet):
 if __name__=='__main__':
     from huggingface_hub import HfApi
     from publish_dashboard import SPACE
-    packet=collect()
+    import feeds43
+    old=feeds43.previous(SPACE,os.environ['SPACE_TOKEN'])
+    packet=feeds43.merge(old,dt.datetime.now(UTC),fetch,sources,valid)
+    print('Source checks',packet['status'],'cached',packet['retained'])
     if not packet['news']:raise RuntimeError('No recent stories. Keeping previous feed.')
     api=HfApi(token=os.environ['SPACE_TOKEN'])
     api.upload_file(repo_id=SPACE,repo_type='space',path_in_repo='pulse37.json',
