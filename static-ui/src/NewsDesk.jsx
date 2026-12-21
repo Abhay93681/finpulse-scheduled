@@ -11,11 +11,12 @@ const pct=p=>p==null?'—':(100*p).toFixed(1)+'%'
 const age=(n,now)=>(now-Date.parse(n.published))/3600000
 const fingerprint=t=>norm(t.replace(/ - [^-]+$/,''))
 const safe=url=>{try{return new URL(url).protocol==='https:'}catch{return false}}
-const aliases={SBIN:['SBI'],TCS:['Tata Consultancy Services'],INFY:['Infosys'],RELIANCE:['Reliance Industries'],BHARTIARTL:['Airtel']}
+const aliases={BEL:['Bharat Electronics'],SBIN:['SBI'],TCS:['Tata Consultancy Services'],INFY:['Infosys'],RELIANCE:['Reliance Industries'],BHARTIARTL:['Airtel']}
 const noise=/\b(NBA|Milwaukee Bucks|Gary Trent|Trent Alexander|Trent Bridge|Nottingham Trent|Trent University|Trent Boult|Premier League|IPL auction|cricket score|Siemens AG CDR)\b|SMNS\/CAD|stock price (&|and) chart|share price (today|[-:]?\s*live)|live share price|stock price today|rrb ntpc|admit card|stock screener|stock price chart/i
 function fits38(id,title){
  if(id==='BANKINDIA'&&!/\b(bank of india|bankindia)\b/i.test(title.replace(/\bstate bank of india\b/gi,'')))return false
  const t=title.split(' - ')[0]
+ if(id==='BEL')return /\bBharat Electronics\b|\bBEL (?:shares?|stock|profit|Q[1-4]|wins|secures|bags|receives|gets|orders?|results|earnings)\b|\bNSE:? *BEL\b/i.test(t)&&!/\bBEL (?:Fuse|Group|Canada)\b/i.test(t)
  if(id==='TRENT')return /\b(Trent (Ltd|Limited|shares?|stock|profit|results|Q[1-4])|Westside|Zudio|Tata Group|NSE:? *Trent)\b/i.test(t)&&/shares?|stocks?|BSE|NSE|profit|dividend|revenue|earnings|results|quarter|Q[1-4]|guidance|margin|EBITDA|PAT|contract|board|stake|SEBI|crore|₹/i.test(t)
  if(id==='TCS'&&/tax collected at source|TDS|LRS|foreign remittance|income tax/i.test(t)&&!/Tata Consultancy/i.test(t))return false
  if(id==='SBIN'&&/\bSBI (mutual fund|life|mf|card|securities|general|funds|ETF)/i.test(t)&&!/State Bank of India/i.test(t))return false
@@ -35,7 +36,7 @@ function queryFor(stock){
  return [...new Set([company,...(aliases[stock.id]||[]),stock.id.length>=3?stock.id:''].filter(Boolean))]
 }
 function fromWeb(raw,stock,companies){
- const others=companies.filter(c=>c.id!==stock.id).map(c=>[c.id,[...new Set([short(c.name),c.id,...(aliases[c.id]||[])].map(norm).filter(n=>n.length>=4||['sbi','tcs','itc'].includes(n)))]]).filter(x=>x[1].length)
+ const others=companies.filter(c=>c.id!==stock.id).map(c=>[c.id,[...new Set([short(c.name),c.id,...(aliases[c.id]||[])].map(norm).filter(n=>n.length>=4||['sbi','tcs','itc','bel'].includes(n)))]]).filter(x=>x[1].length)
  const terms=queryFor(stock).map(norm)
  if(!Array.isArray(raw.articles))throw Error('No feed')
  return raw.articles.flatMap(a=>{
@@ -124,19 +125,19 @@ export default function NewsDesk({data,d}){
   B(true);M('Checking web and saved feeds…')
   refreshPulse()
   let issue='No matching GDELT articles'
-  const timer=setTimeout(()=>control.abort(),10000)
+  const timer=setTimeout(()=>control.abort(),8000)
   try{
    const terms=queryFor(stock).filter(x=>x.length>=4).map(x=>'"'+x.replace(/"/g,'')+'"')
    if(!terms.length)throw Error('Company name too short')
    const q=terms.length>1?'('+terms.join(' OR ')+')':terms[0]
-   const params=new URLSearchParams({query:q+' sourcelang:english',mode:'artlist',format:'json',timespan:'3d',sort:'datedesc',maxrecords:'60'})
+   const params=new URLSearchParams({query:q+' sourcelang:english',mode:'artlist',format:'json',timespan:'1d',sort:'datedesc',maxrecords:'25'})
    const res=await fetch('https://api.gdeltproject.org/api/v2/doc/doc?'+params,{signal:control.signal,credentials:'omit',referrerPolicy:'no-referrer'})
    if(!res.ok)throw Error('HTTP '+res.status)
    const at=Date.now(),rows=fromWeb(await res.json(),stock,companies).filter(n=>age(n,at)>=0&&age(n,at)<=72)
    if(request.current!==control)return
    if(rows.length){B(false);T(at);E(prev=>[...rows,...prev].slice(0,200));M('GDELT checked · '+fmt(at));return}
   }catch(err){
-   issue='GDELT · '+(control.signal.aborted?'10s timeout':err instanceof TypeError?'Network or browser access error':err instanceof SyntaxError?'Invalid JSON':err.message)
+   issue='GDELT · '+(control.signal.aborted?'8s timeout':err instanceof TypeError?'Network or browser access error':err instanceof SyntaxError?'Invalid JSON':err.message)
   }finally{clearTimeout(timer);}
   if(request.current!==control)return
   try{

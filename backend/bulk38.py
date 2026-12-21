@@ -10,7 +10,7 @@ def parse(data,day,minimum=500):
     for raw in csv.DictReader(io.StringIO(data)):
         r={k.strip().upper():v.strip() for k,v in raw.items() if k and v}
         try:
-            if r['SERIES'] not in ('EQ','BE','BZ') or dt.datetime.strptime(r['DATE1'],'%d-%b-%Y').date()!=date:continue
+            if r['SERIES'] not in ('EQ','BE','BZ') or r['DATE1'].upper() not in (date.strftime('%d-%b-%Y').upper(),day,date.strftime('%d-%m-%Y')):continue
             s=r['SYMBOL']+'.NS'
             vals=[float(r[k]) for k in ('OPEN_PRICE','CLOSE_PRICE','PREV_CLOSE','TTL_TRD_QNTY')]
             if not all(math.isfinite(v) and v>0 for v in vals):continue
@@ -26,6 +26,8 @@ def download(day):
     try:
         r=requests.get(url,timeout=(4,10))
         r.raise_for_status()
+        if r.content.startswith(b'PK'):
+            return udiff(r.content,day)
         return parse(r.content.decode('utf-8-sig'),day)
     except (ValueError,requests.RequestException) as exc:
         status=getattr(getattr(exc,'response',None),'status_code',None)
@@ -37,12 +39,25 @@ def download(day):
     r.raise_for_status()
     return udiff(r.content,day)
 
+def problem(exc):
+    status=getattr(getattr(exc,'response',None),'status_code',None)
+    if status:return 'HTTP '+str(status)
+    if isinstance(exc,ValueError):return 'invalid format or incomplete report'
+    return type(exc).__name__
+
 def cache(dates,day,deadline):
     wanted=sorted(set(x for x in dates if x<=day))[-225:]
     with closing(connect()) as c,c:
         c.executescript("""CREATE TABLE IF NOT EXISTS bulk38(s TEXT,d TEXT,o REAL,p REAL,prev REAL,v REAL,PRIMARY KEY(s,d)) WITHOUT ROWID;
           CREATE INDEX IF NOT EXISTS bulk_day ON bulk38(d);""")
-        if not wanted:return {},0
+        c.execute('CREATE TABLE IF NOT EXISTS archive42(day TEXT PRIMARY KEY, message TEXT)')
+        def status(message):
+            c.execute('INSERT OR REPLACE INTO archive42 VALUES(?,?)',(day,message))
+            c.commit()
+        if not wanted:
+            status('No benchmark calendar available')
+            return {},0
+        last_error=''
         known={r[0] for r in c.execute('SELECT DISTINCT d FROM bulk38')}
         failures=0
         for date in reversed(wanted):
@@ -56,10 +71,17 @@ def cache(dates,day,deadline):
                 failures=0
             except Exception as e:
                 print('NSE report unavailable',date,type(e).__name__,getattr(getattr(e,'response',None),'status_code',''))
+                last_error=date+' '+problem(e)
                 failures+=1
                 if getattr(getattr(e,'response',None),'status_code',0) in (401,403,429):break
             time.sleep(1)
         c.execute('DELETE FROM bulk38 WHERE d<?',(wanted[0],))
+        ready=len(known.intersection(wanted))
+        note=f'{ready}/{len(wanted)} sessions cached'
+        if day not in wanted:note+=' · missing benchmark close'
+        if last_error:note+=' · '+last_error
+        if time.monotonic()>deadline and ready<len(wanted):note+=' · time limit, resumes next batch'
+        status(note)
         pool={}
         for s,d,o,p,prev,v in c.execute('SELECT s,d,o,p,prev,v FROM bulk38 WHERE d>=? AND d<=? ORDER BY s,d',(wanted[0],day)):
             pool.setdefault(s,[]).append((d,o,p,prev,v))
@@ -83,18 +105,23 @@ class Reader:
         self.dates,self.day,self.left=dates,day,allowance
         self.pool,self.days=cache(dates,day,deadline)
         self.used=set()
+        self.status='No archive diagnostics'
+        with closing(connect()) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='archive42'").fetchone():
+                r=db.execute('SELECT message FROM archive42 WHERE day=?',(day,)).fetchone()
+                if r:self.status=r[0]
         print('Bulk reports available',self.days,'symbols',len(self.pool))
     def complete(self,s):
         rows=self.pool.get(s,())
-        if len(rows)<195 or len(self.dates)<195 or rows[-1][0]!=self.day:return False
+        if len(rows)<171 or len(self.dates)<171 or rows[-1][0]!=self.day:return False
         prev=None
-        for bar,session in zip(reversed(rows[-195:]),reversed(self.dates[-195:])):
+        for bar,session in zip(reversed(rows[-171:]),reversed(self.dates[-171:])):
             if bar[0]!=session or (prev is not None and abs(prev-bar[2])>.011):return False
             prev=bar[3]
         return True
     def history(self,s,start=None):
         d=frame(self.pool.get(s),self.dates,self.day)
-        if d is not None and ((start and str(d.index[0].date())<=start) or (not start and len(d)>=195)):
+        if d is not None and ((start and str(d.index[0].date())<=start) or (not start and len(d)>=171)):
             self.used.add(s)
             return d
         return None

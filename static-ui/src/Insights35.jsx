@@ -10,6 +10,8 @@ export function Coverage({d}){
  <div className="row35">{[1,5,20].map(h=><section key={h}><small>{h} trading session{h>1?'s':''}</small><h2>{c.counts[h]} estimates</h2><progress max={c.listed||1} value={c.counts[h]}/></section>)}</div>
  <p>99% target · {Math.ceil(.99*c.listed)} forecasts · {Math.max(0,Math.ceil(.99*c.listed)-c.scored)} still needed</p>
  <p>Scan attempts {c.attempted??'—'} · NSE report days {d.research?.run?.bulkDays??'—'} · Bulk history symbols {d.research?.run?.bulkSymbols??'—'}</p>
+ <p>Last daily run · {d.research?.trigger==='Unknown'||!d.research?.trigger?'Older batch · source was not saved':d.research.trigger} {d.research?.runId&&' · GitHub run '+d.research.runId}</p>
+ <p>Archive · {d.research?.run?.archiveStatus||'No diagnostics saved for this batch'}</p>
  <small>Bulk estimates use unadjusted exchange closes. Missing series, corporate actions and provider delays can affect coverage and verification.</small>
  <p>SBIN · {c.reasons['SBIN.NS']} &nbsp; / &nbsp; TCS · {c.reasons['TCS.NS']}</p>
  <small>{c.unresolved} older daily forecasts still pending. Missing prices and insufficient history can reduce coverage.</small>

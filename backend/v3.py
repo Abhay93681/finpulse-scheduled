@@ -55,7 +55,7 @@ def select(day):
         used=c.execute('SELECT count(*) FROM fp_rotation WHERE attempted=?',(day,)).fetchone()[0]
     from intelligence32 import SECTOR
     focus=[s.strip().upper().removesuffix(".NS")+".NS" for s in os.getenv("DAILY_PRIORITY","").split(",") if s.strip()][:20]
-    preferred=set(a.ALIASES)|set(focus)|{"ITC.NS","TMPV.NS","TMCV.NS","LT.NS","NTPC.NS"}
+    preferred=set(a.ALIASES)|set(focus)|{"BEL.NS","ITC.NS","TMPV.NS","TMCV.NS","LT.NS","NTPC.NS"}
     rows=sorted(rows,key=lambda r: (r["symbol"] not in focus,r["symbol"] not in preferred))
     if not any(r["tier"] in (50,500) for r in rows):
         core=[r for r in rows if r["symbol"] in preferred or r["symbol"][:-3] in SECTOR]
@@ -69,6 +69,7 @@ def select(day):
     return coverage35.arrange(first+rest[:quota]+middle+rest[quota:])[:max(0,coverage35.capacity()-used)]
 
 def aliases(symbol,name):
+    if symbol=='BEL.NS':return ['Bharat Electronics','BEL']
     if symbol=='ITC.NS':return ['ITC','ITC Limited']
     if symbol=='LT.NS':return ['Larsen & Toubro','Larsen and Toubro']
     base=re.sub(r'\b(limited|ltd|private|incorporated)\b','',name or '',flags=re.I).strip(' .')
@@ -182,7 +183,7 @@ def run(day):
             bars=bulk.history(s,kw.get('start'))
             if bars is not None:return bars
             if kw.get('start') and time.monotonic()>deadline-650:raise TimeoutError('Settlement deferred')
-            if bulk.left<=0 and s not in ('SBIN.NS','TCS.NS'):raise ValueError('Bulk history incomplete, individual feed budget reached')
+            if bulk.left<=0 and s not in ('SBIN.NS','TCS.NS','BEL.NS'):raise ValueError('Bulk history incomplete, individual feed budget reached')
             bulk.left-=1
         if s not in cache:
             if time.monotonic()>deadline:raise TimeoutError('Batch time budget')
@@ -227,7 +228,7 @@ def run(day):
         import model41
         bulk=Reader(archive_dates,day,time.monotonic()+390,model41.allowance())
         # Process complete bulk histories before individual fallbacks. Keep priority rotating fairly.
-        rows.sort(key=lambda r:(r['symbol'] not in ('SBIN.NS','TCS.NS'),len(bulk.pool.get(r['symbol'],()))<195))
+        rows.sort(key=lambda r:(r['symbol'] not in ('SBIN.NS','TCS.NS','BEL.NS'),not bulk.complete(r['symbol'])))
     if bulk:
         for s in ('SBIN.NS','TCS.NS'):
             if s in cache:
@@ -255,7 +256,7 @@ def run(day):
     with closing(connect()) as db:
         since=a.stamp(a.clock()-dt.timedelta(hours=48))
         tagged={s+'.NS' for (title,) in db.execute('SELECT title FROM news WHERE fetched>=? AND title IS NOT NULL',(since,)) for s in news33.tags(lookup,title)}
-    rows.sort(key=lambda r:0 if r['symbol'] in ('SBIN.NS','TCS.NS') else 1 if r['symbol'] in a.ALIASES or r['tier']==50 else 2 if r['symbol'] in tagged else 3)
+    rows.sort(key=lambda r:0 if r['symbol'] in ('SBIN.NS','TCS.NS') else 1 if r['symbol']=='BEL.NS' or r['symbol'] in a.ALIASES or r['tier']==50 else 2 if r['symbol'] in tagged else 3)
     ok,method=gather(rows[:120])
     if bulk:
         import model41
@@ -279,15 +280,15 @@ def run(day):
         ready=[];missing=[]
         for row in rows:
             s=row['symbol']
-            if s in cache or s in ('SBIN.NS','TCS.NS') or bulk.complete(s):ready.append(row)
+            if s in cache or s in ('SBIN.NS','TCS.NS','BEL.NS') or bulk.complete(s):ready.append(row)
             else:missing.append(row)
         # Cached outcomes do not require another provider request. Keep the budget
         # available for unseen symbols and never retry unavailable rows indefinitely.
         rows=ready+missing[:bulk.left]
-        rows.sort(key=lambda r:r['symbol'] not in ('SBIN.NS','TCS.NS'))
+        rows.sort(key=lambda r:r['symbol'] not in ('SBIN.NS','TCS.NS','BEL.NS'))
     print(a.record_adaptive(history=fetch,selection=rows,feed_ok=ok))
     with closing(connect()) as c,c:
-        c.execute('INSERT OR REPLACE INTO fp_runs VALUES(?,?)',(day,json.dumps(dict(index=mode,bulkDays=bulk.days if bulk else 0,bulkSymbols=len(bulk.used) if bulk else 0,limit=coverage35.capacity(),queries=min(120,len(rows)),feeds=len(ok),method=method))))
+        c.execute('INSERT OR REPLACE INTO fp_runs VALUES(?,?)',(day,json.dumps(dict(index=mode,archiveStatus=bulk.status if bulk else 'Bulk disabled',bulkDays=bulk.days if bulk else 0,bulkSymbols=len(bulk.used) if bulk else 0,limit=coverage35.capacity(),queries=min(120,len(rows)),feeds=len(ok),method=method))))
         c.execute("DELETE FROM prices WHERE session < date(?, '-400 days')",(day,))
 
 def snapshot(c,state):
@@ -326,5 +327,6 @@ def snapshot(c,state):
     import audit34
     from research40 import review,calibration
     job=c.execute("SELECT detail FROM jobs WHERE name='scheduled_run' ORDER BY id DESC LIMIT 1").fetchone()
-    trigger=job[0][9:] if job and (job[0] or '').startswith('Trigger: ') else 'Unknown'
-    return dict(trigger=trigger,cal41=calibration(c,a.clock()),news40=review(c,a.clock()),audit=audit34.summary(c),anchor=anchor,run=json.loads(run[0]) if run else {},stocks=list(latest.values()),report=report,errors=errors)
+    trigger=job[0][len('Trigger: '):] if job and (job[0] or '').startswith('Trigger: ') else 'Unknown'
+    trigger,_,run_id=trigger.partition('|')
+    return dict(trigger=trigger,runId=run_id if run_id.isdigit() else None,cal41=calibration(c,a.clock()),news40=review(c,a.clock()),audit=audit34.summary(c),anchor=anchor,run=json.loads(run[0]) if run else {},stocks=list(latest.values()),report=report,errors=errors)

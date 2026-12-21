@@ -73,6 +73,8 @@ def batch():
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf8') as stream:print(message,file=stream)
     trigger={'workflow_dispatch':'Manual','schedule':'Scheduled','push':'Code update'}.get(os.getenv('GITHUB_EVENT_NAME'),'Unknown')
     if os.getenv('GITHUB_RUN_ATTEMPT','1')!='1':trigger+=' (rerun)'
+    run_id=os.getenv('GITHUB_RUN_ID','')
+    if run_id.isdigit():trigger+='|'+run_id
     with closing(core.connect()) as c,c:
         c.execute("DELETE FROM news WHERE fetched<?",(a.stamp(a.clock()-dt.timedelta(days=10)),))
         c.execute("INSERT INTO jobs(name,started,finished,status,detail) VALUES(?,?,?,?,?)",

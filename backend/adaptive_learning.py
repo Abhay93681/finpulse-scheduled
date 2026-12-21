@@ -319,7 +319,8 @@ def verify_adaptive(history=source_history,get_time=clock,batch=None,calendar=No
         rows=c.execute("""SELECT f.* FROM adaptive_forecasts f LEFT JOIN adaptive_outcomes o USING(symbol,anchor)
             LEFT JOIN adaptive_attempts a ON a.kind='verify' AND a.symbol=f.symbol AND a.anchor=f.anchor
             WHERE o.symbol IS NULL AND f.anchor<? AND (a.attempted IS NULL OR a.attempted<?)
-            ORDER BY a.attempted IS NOT NULL,a.attempted,f.anchor,f.symbol LIMIT ?""",
+            ORDER BY a.attempted IS NOT NULL, json_extract(f.news,'$.event36.preview39') IS NULL,
+                     f.symbol NOT IN ('BEL.NS','SBIN.NS','TCS.NS'),a.attempted,f.anchor,f.symbol LIMIT ?""",
             (cutoff,stamp(t-dt.timedelta(minutes=30)),batch)).fetchall()
     verified=invalid=0
     for r in rows:

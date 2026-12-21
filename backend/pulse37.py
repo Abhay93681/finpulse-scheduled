@@ -7,8 +7,8 @@ from intelligence32 import news_time
 from quality38 import OFF
 
 UTC = dt.timezone.utc
-FOCUS = ['SBIN','TCS','INFY','RELIANCE','ICICIBANK','HDFCBANK']
-NAMES = {'SBIN':'State Bank of India OR SBI','INFY':'Infosys','TCS':'TCS OR Tata Consultancy Services',
+FOCUS = ['BEL','SBIN','TCS','INFY','RELIANCE','ICICIBANK','HDFCBANK']
+NAMES = {'BEL':'"Bharat Electronics" OR "BEL shares" OR "BEL wins"','SBIN':'State Bank of India OR SBI','INFY':'Infosys','TCS':'TCS OR Tata Consultancy Services',
          'RELIANCE':'Reliance Industries','HDFCBANK':'HDFC Bank','ICICIBANK':'ICICI Bank'}
 
 def sources():
@@ -23,8 +23,10 @@ def sources():
                         ('Credit','"rating upgraded" OR "rating downgraded" OR "loan default"'),
                         ('Approvals','"USFDA" OR "regulatory approval" OR "warning letter"')]:
         yield label,'https://news.google.com/rss/search',dict(q='('+terms+') (NSE OR BSE OR shares) India when:1d',hl='en-IN',gl='IN',ceid='IN:en')
+    # Optional providers have a small hourly budget on the news runner.
+    if os.getenv('GITHUB_ACTIONS') and (os.getenv('HF_DATASET') or os.getenv('FP_NEWS_SLOT','').startswith('37 ')):return
     yield 'Yahoo','https://feeds.finance.yahoo.com/rss/2.0/headline',dict(s=','.join(x+'.NS' for x in symbols),region='IN',lang='en-IN')
-    yield 'GDELT','https://api.gdeltproject.org/api/v2/doc/doc',dict(query='("Indian stocks" OR "Indian shares" OR "State Bank of India" OR "Tata Consultancy Services") sourcelang:english',mode='artlist',format='json',timespan='1d',sort='datedesc',maxrecords=100)
+    yield 'GDELT','https://api.gdeltproject.org/api/v2/doc/doc',dict(query='("Indian stocks" OR "Indian shares" OR "State Bank of India" OR "Tata Consultancy Services") sourcelang:english',mode='artlist',format='json',timespan='12h',sort='datedesc',maxrecords=35)
 
 def valid(items,now):
     found={}
@@ -45,7 +47,14 @@ def fetch(spec):
     import requests
     tag,url,params=spec
     try:
-        response=requests.get(url,params=params,timeout=(4,16 if tag=='GDELT' else 9))
+        try:
+            response=requests.get(url,params=params,timeout=(4,9))
+        except requests.Timeout:
+            if tag!='GDELT':raise
+            import time
+            time.sleep(5)
+            response=requests.get(url,params=dict(params,timespan='3h',maxrecords=12),timeout=(4,12))
+        if tag in ('Yahoo','GDELT') and response.status_code==429:return tag,'HTTP 429 · using RSS',[]
         if not response.ok:return tag,'HTTP '+str(response.status_code),[]
         if tag=='GDELT':
             items=[dict(title=x.get('title'),url=x.get('url'),published=x.get('seendate'),source='GDELT')
@@ -64,6 +73,8 @@ def collect():
     with ThreadPoolExecutor(max_workers=3) as pool:result=list(pool.map(fetch,sources()))
     at=dt.datetime.now(UTC)
     status={tag:msg for tag,msg,_ in result}
+    for source in ('Yahoo','GDELT'):
+        status.setdefault(source,'Scheduled pause · using RSS')
     print('News sources',status)
     return dict(at=at.isoformat(),status=status,news=valid([r for _,_,items in result for r in items],at))
 

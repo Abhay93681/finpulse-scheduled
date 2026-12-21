@@ -13,7 +13,7 @@ def capacity():
 
 def arrange(rows):
     # Stable within each tier, preserving oldest first rotation order.
-    names=['SBIN.NS','TCS.NS','RELIANCE.NS','INFY.NS','HDFCBANK.NS','ICICIBANK.NS']
+    names=['SBIN.NS','TCS.NS','BEL.NS','RELIANCE.NS','INFY.NS','HDFCBANK.NS','ICICIBANK.NS']
     names[:0]=list(t.strip().upper().removesuffix('.NS')+'.NS' for t in os.getenv('DAILY_PRIORITY','').split(',')[:20])
     order={key:i for i,key in reversed(list(enumerate(names)))}
     return sorted(rows,key=lambda row:order.get(row['symbol'],100))
@@ -40,7 +40,7 @@ def status(c,state,stocks,catalogue):
         performance[s]=dict(n=n,accuracy=correct/n)
     attempted=c.execute('SELECT count(*) FROM fp_rotation JOIN market_universe USING(symbol) WHERE attempted=?',(anchor,)).fetchone()[0]
     return dict(target=math.ceil(.99*len(known)),attempted=attempted,performance=performance,counts=coverage,listed=len(known),scored=len(set(have)&known),
-        reasons={sym:reason(sym) for sym in sorted(set(failed)|{'TCS.NS','SBIN.NS'})},
+        reasons={sym:reason(sym) for sym in sorted(set(failed)|{'BEL.NS','TCS.NS','SBIN.NS'})},
         unresolved=c.execute("""SELECT count(*) FROM adaptive_forecasts f LEFT JOIN adaptive_outcomes o USING(symbol,anchor)
             WHERE f.anchor<? AND o.symbol IS NULL""",(anchor,)).fetchone()[0])
 

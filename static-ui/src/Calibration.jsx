@@ -8,7 +8,7 @@ export default function Calibration({d}){
  return <article className="fp40">
   <div className="between"><div><small>FORWARD TEST · LAST 30 RESOLVED DATES</small><h2>Probability calibration</h2></div>
   <span className="paper40">{c.qualified?'Eligible for next run':ready?'Awaiting validation':'Collecting outcomes'}</span></div>
-  <p>Last daily run · <b>{d.research.trigger||'Unknown'}</b></p>
+  <p>Last daily run · <b>{d.research.trigger&&d.research.trigger!=='Unknown'?d.research.trigger:'Older batch · source was not saved'}</b></p>
   <p>Each saved forecast is compared with a version adjusted for past errors. Only resolved outcomes count. Each date has equal weight in the scores below.</p>
   <div className="cells40">{[['Training rows',c.rows],['Training dates',c.sessions],['Paired outcomes',c.n],['Paired dates',c.days]].map(([k,v])=><section key={k}><small>{k}</small><strong>{v}</strong></section>)}</div>
   {c.n>0?<div className="grid40"><b>Model</b><b>Accuracy</b><b>Brier</b><b>Log loss</b>

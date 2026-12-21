@@ -20,7 +20,10 @@ def review(db,now):
         rows.append((day,event['base'],actual,event['preview39']))
     dated={}
     for row in rows:dated.setdefault(row[0],[]).append(row)
-    return dict(n=len(rows),sessions=len(dated),price=evaluate(rows,1),news=evaluate(rows,3),
+    pending,excluded=db.execute("""SELECT count(*) FILTER (WHERE o.symbol IS NULL),count(*) FILTER (WHERE o.symbol IS NOT NULL AND o.actual_direction IS NULL)
+        FROM adaptive_forecasts f LEFT JOIN adaptive_outcomes o USING(symbol,anchor)
+        WHERE json_extract(f.news,'$.event36.version')=40 AND json_extract(f.news,'$.event36.preview39') IS NOT NULL AND f.created<=?""",(cutoff,)).fetchone()
+    return dict(pending=pending,excluded=excluded,n=len(rows),sessions=len(dated),price=evaluate(rows,1),news=evaluate(rows,3),
                 wins=sum(evaluate(g,3)['brier']<evaluate(g,1)['brier'] for g in dated.values()))
 
 def blend(probs,labels):

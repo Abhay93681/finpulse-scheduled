@@ -70,14 +70,19 @@ jobs:
           with tempfile.TemporaryDirectory() as folder:
               db = Path(folder)/'snapshot.db'
               count = 0
+              listed = 0
               if restore(db,optional=True):
                   with closing(sqlite3.connect(db)) as con:
                       if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='adaptive_forecasts'").fetchone():
                           count = con.execute("SELECT count(*) FROM adaptive_forecasts WHERE anchor=?", (day,)).fetchone()[0]
+                      if con.execute("SELECT 1 FROM sqlite_master WHERE name='market_universe'").fetchone():
+                          listed = con.execute("SELECT count(*) FROM market_universe").fetchone()[0]
+                          count = con.execute("SELECT count(*) FROM adaptive_forecasts JOIN market_universe USING(symbol) WHERE anchor=?", (day,)).fetchone()[0] if count else 0
+          complete = count > 0 and (not listed or 100*count >= 99*listed)
           with open(os.environ['GITHUB_OUTPUT'],'a') as out:
-              print('saved=' + ('yes' if count else 'no'), file=out)
+              print('saved=' + ('yes' if complete else 'no'), file=out)
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
-              print(f'{day} IST: {count} daily forecasts saved. ' + ('No extra scan required.' if count else 'Starting recovery scan.'),file=out)
+              print(f'{day} IST: {count} daily forecasts saved. ' + ('No extra scan required.' if complete else 'Starting missing-symbol scan.'),file=out)
           PYTHON
       - if: steps.recovery.outputs.saved != 'yes'
         run: python -m pip install -r backend/requirements.txt

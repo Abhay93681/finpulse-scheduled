@@ -76,7 +76,7 @@ def rss_cache(catalogue,now):
     """Small rotating fallback. Only publicly available company names leave the job."""
     from concurrent.futures import ThreadPoolExecutor
     import v3,news33
-    priority=set(a.ALIASES)|{'ITC.NS','TMPV.NS','TMCV.NS'}
+    priority=set(a.ALIASES)|{'BEL.NS','ITC.NS','TMPV.NS','TMCV.NS'}
     fixed=[r for r in catalogue if r['symbol'] in priority]
     rest=[r for r in catalogue if r['symbol'] not in priority]
     start=(int(now.timestamp()//1800)*12)%max(1,len(rest))

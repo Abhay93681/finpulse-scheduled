@@ -58,4 +58,4 @@ if __name__=='__main__':
         o['news']=sorted(merged.values(),key=lambda r:r['published'],reverse=True)[:2000]
         o['rssCount']=len(fallback['news'])
         (folder/'snapshot.json').write_text(json.dumps(snap,allow_nan=False),encoding='utf8')
-        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 4.0 dashboard')
+        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 4.2 dashboard')

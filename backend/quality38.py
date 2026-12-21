@@ -8,7 +8,7 @@ RULES={
 'ITC':r'\bITC\b',
 'IDEA':r'\bVodafone Idea\b',
 'OIL':r'\bOil India\b',
-'BEL':r'\bBharat Electronics\b',
+'BEL':r'\bBharat Electronics\b|\bBEL (?:shares?|stock|profit|Q[1-4]|wins|secures|bags|receives|gets|orders?|results|earnings)\b|\bNSE:? *BEL\b',
 'BSE':r'\bBSE (?:Ltd|Limited|shares?|stock|profit|results)\b',
 'SAIL':r'\b(?:Steel Authority|SAIL (?:shares?|stock|profit|results|Ltd))\b',
 'HAL':r'\b(?:Hindustan Aeronautics|HAL (?:shares?|stock|profit|results|wins|secures))\b',
@@ -17,6 +17,7 @@ def eligible(sym,title):
     s=sym.split('.')[0]
     t=title.rsplit(' - ',1)[0]
     if OFF.search(t):return False
+    if s=='BEL' and re.search(r'\bBEL (?:Fuse|Group|Canada)\b',t,re.I):return False
     if s=='TITAN' and re.search(r'\btitan (?:minerals|international|machinery|pharmaceuticals)\b',t,re.I):return False
     if s=='TCS' and re.search(r'\b(?:tax collected at source|TDS|LRS|foreign remittance|income tax)\b',t,re.I) and 'Tata Consultancy' not in t:return False
     if s=='SBIN' and re.search(r'\bSBI (?:life|mf|mutual|cards?|general|securities|funds|ETF)\b',t,re.I) and not re.search('State Bank of India',t,re.I):return False
