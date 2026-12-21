@@ -224,7 +224,8 @@ def run(day):
     else:archive_dates=dates
     if os.getenv('FP_BROAD')=='1':
         from bulk38 import Reader
-        bulk=Reader(archive_dates,day,time.monotonic()+390,min(500,max(10,int(os.getenv('FP_DAILY_LIMIT') or '300'))))
+        import model41
+        bulk=Reader(archive_dates,day,time.monotonic()+390,model41.allowance())
         # Process complete bulk histories before individual fallbacks. Keep priority rotating fairly.
         rows.sort(key=lambda r:(r['symbol'] not in ('SBIN.NS','TCS.NS'),len(bulk.pool.get(r['symbol'],()))<195))
     if bulk:
@@ -257,7 +258,8 @@ def run(day):
     rows.sort(key=lambda r:0 if r['symbol'] in ('SBIN.NS','TCS.NS') else 1 if r['symbol'] in a.ALIASES or r['tier']==50 else 2 if r['symbol'] in tagged else 3)
     ok,method=gather(rows[:120])
     if bulk:
-        bulk.left=min(500,max(10,int(os.getenv('FP_DAILY_LIMIT') or '300')))
+        import model41
+        bulk.left=model41.allowance()
         # Reserve individual requests for priority names when the exchange archive is incomplete.
         for s in ('SBIN.NS','TCS.NS'):
             if s in cache and cache[s].empty:cache.pop(s,None)
@@ -277,8 +279,10 @@ def run(day):
         ready=[];missing=[]
         for row in rows:
             s=row['symbol']
-            if s in cache or s in ('SBIN.NS','TCS.NS') or len(bulk.pool.get(s,()))>=195:ready.append(row)
+            if s in cache or s in ('SBIN.NS','TCS.NS') or bulk.complete(s):ready.append(row)
             else:missing.append(row)
+        # Cached outcomes do not require another provider request. Keep the budget
+        # available for unseen symbols and never retry unavailable rows indefinitely.
         rows=ready+missing[:bulk.left]
         rows.sort(key=lambda r:r['symbol'] not in ('SBIN.NS','TCS.NS'))
     print(a.record_adaptive(history=fetch,selection=rows,feed_ok=ok))
@@ -320,5 +324,7 @@ def snapshot(c,state):
             state[k]=sorted([dict(symbol=s,close=r['close'],probs=r['horizons'][1]) for s,r in latest.items()
               if r['pending'] and a.winner(r['horizons'][1])==k],key=lambda r:r['probs'][k],reverse=True)[:5]
     import audit34
-    from research40 import review
-    return dict(news40=review(c,a.clock()),audit=audit34.summary(c),anchor=anchor,run=json.loads(run[0]) if run else {},stocks=list(latest.values()),report=report,errors=errors)
+    from research40 import review,calibration
+    job=c.execute("SELECT detail FROM jobs WHERE name='scheduled_run' ORDER BY id DESC LIMIT 1").fetchone()
+    trigger=job[0][9:] if job and (job[0] or '').startswith('Trigger: ') else 'Unknown'
+    return dict(trigger=trigger,cal41=calibration(c,a.clock()),news40=review(c,a.clock()),audit=audit34.summary(c),anchor=anchor,run=json.loads(run[0]) if run else {},stocks=list(latest.values()),report=report,errors=errors)

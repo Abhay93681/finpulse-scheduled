@@ -22,7 +22,11 @@ def event(title):
     t=re.sub(r'\b(profit|earnings|pat) (?:has |is )?(?:increased|jumped|rose|surged|grew|jump|rise|growth|surge|soars|soared)\b',r'\1 rises',t)
     t=re.sub(r'\b(profit|earnings|pat) (?:has |is )?(?:declined|fell|fall|drop|dropped|slumped|plunged|slides|slumps|plunges|decline)\b',r'\1 falls',t)
     if re.search(r'\b(?:tax demand|show cause|penalty order|court order|restraining order|order to pay|fraud allegations?|appeal against|set aside|withdrawn|reversed|in talks|aims to|subject to)\b',t):return 'uncertain',0
+    if re.search(r'\b(?:order book|buy order|sell order|stop loss|purchase order cancelled|profit booking|consensus|analysts?|brokerage|price target|speculation|clarifies|denies|refutes|outlook unchanged)\b',t):return 'uncertain',0
     tests=[
+        ('credit',r'(?:crisil|icra|care ratings) upgrades (?:\w+ ){0,5}rating',r'(?:crisil|icra|care ratings) downgrades (?:\w+ ){0,5}rating'),
+        ('earnings',r'(?:net profit|pat) (?:increased|grew|jumped|rose) by',r'(?:reports|posts) (?:a )?(?:net )?loss of|(?:net profit|pat) (?:halves|tumbles|plummets)'),
+        ('regulatory',r'(?:secures|obtains) (?:\w+ ){0,3}approval',r'(?:rbi|sebi) (?:levies|imposes) (?:a )?(?:\w+ ){0,5}penalty'),
         ('earnings',r'(?:reports|posts) (?:a )?(?:rise|jump|increase|growth) in (?:net )?profit|returns to profit|turns profitable|loss (?:narrows|shrinks)',r'(?:reports|posts) (?:a )?(?:drop|decline|fall) in (?:net )?profit|swings to (?:a )?loss|loss widens'),
         ('order',r'(?:awarded|signs|signed|clinches) (?:\w+ ){0,6}(?:contract|deal)|receives letter of award',r'contract (?:cancelled|terminated)|loses (?:\w+ ){1,4}contract'),
         ('regulatory',r'(?:usfda|fda) (?:clears|approves)|approval granted',r'(?:sebi|rbi) fines|receives (?:an? )?(?:usfda|fda) warning letter|licen[cs]e suspended'),

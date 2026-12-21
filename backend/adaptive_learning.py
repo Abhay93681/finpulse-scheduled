@@ -247,6 +247,8 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
     with closing(connect()) as db:
         comparison=news33.table(db,start)
         event_report=news36.report(db,start)
+        import model41
+        calibration=model41.report(db,start,fit=report['enabled'])
     news=news_index(start)
     from collections import defaultdict
     by_symbol=defaultdict(list)
@@ -288,6 +290,12 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
                     extra[0].update(audit34.diagnostics(d))
                 except Exception as err:log.warning('Diagnostics skipped %s %s',symbol,type(err).__name__)
             if model=='price-v1':model='price-v40'
+            pair=model41.freeze(calibration,chosen,report['enabled'])
+            if pair:
+                headlines['cal41']=pair
+                if pair['active']:
+                    chosen=pair['trial']
+                    model+='+cal41'
             created=get_time()
             if created.astimezone(IST).date()!=local.date():break
             with closing(connect()) as c,c:

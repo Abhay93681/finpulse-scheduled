@@ -19,6 +19,10 @@ def sources():
     yield 'India','https://news.google.com/rss/search',dict(q='(NSE OR BSE) Indian stocks when:1d',hl='en-IN',gl='IN',ceid='IN:en')
     for k,terms in [('Results','("net profit" OR "quarterly earnings" OR "profit warning")'),('Contracts','("wins order" OR "secures contract" OR "letter of award")'),('Regulators','("RBI fines" OR "SEBI penalty" OR "USFDA approval" OR "rating downgraded")')]:
         yield k,'https://news.google.com/rss/search',dict(q=terms+' (NSE OR BSE OR shares OR India) when:1d',hl='en-IN',gl='IN',ceid='IN:en')
+    for label,terms in [('Guidance','"raises guidance" OR "cuts guidance" OR "profit warning"'),
+                        ('Credit','"rating upgraded" OR "rating downgraded" OR "loan default"'),
+                        ('Approvals','"USFDA" OR "regulatory approval" OR "warning letter"')]:
+        yield label,'https://news.google.com/rss/search',dict(q='('+terms+') (NSE OR BSE OR shares) India when:1d',hl='en-IN',gl='IN',ceid='IN:en')
     yield 'Yahoo','https://feeds.finance.yahoo.com/rss/2.0/headline',dict(s=','.join(x+'.NS' for x in symbols),region='IN',lang='en-IN')
     yield 'GDELT','https://api.gdeltproject.org/api/v2/doc/doc',dict(query='("Indian stocks" OR "Indian shares" OR "State Bank of India" OR "Tata Consultancy Services") sourcelang:english',mode='artlist',format='json',timespan='1d',sort='datedesc',maxrecords=100)
 
@@ -41,7 +45,7 @@ def fetch(spec):
     import requests
     tag,url,params=spec
     try:
-        response=requests.get(url,params=params,timeout=(4,9))
+        response=requests.get(url,params=params,timeout=(4,16 if tag=='GDELT' else 9))
         if not response.ok:return tag,'HTTP '+str(response.status_code),[]
         if tag=='GDELT':
             items=[dict(title=x.get('title'),url=x.get('url'),published=x.get('seendate'),source='GDELT')

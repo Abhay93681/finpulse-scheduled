@@ -71,10 +71,12 @@ def batch():
     print(message)
     if os.getenv('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf8') as stream:print(message,file=stream)
+    trigger={'workflow_dispatch':'Manual','schedule':'Scheduled','push':'Code update'}.get(os.getenv('GITHUB_EVENT_NAME'),'Unknown')
+    if os.getenv('GITHUB_RUN_ATTEMPT','1')!='1':trigger+=' (rerun)'
     with closing(core.connect()) as c,c:
         c.execute("DELETE FROM news WHERE fetched<?",(a.stamp(a.clock()-dt.timedelta(days=10)),))
         c.execute("INSERT INTO jobs(name,started,finished,status,detail) VALUES(?,?,?,?,?)",
-            ('scheduled_run',core.now(),core.now(),'success','Batch finished. Check coverage in Learning lab.'))
+            ('scheduled_run',core.now(),core.now(),'success','Trigger: '+trigger))
     publish(core.DB,info.sha)
     if not a.overview()['today_count']:raise RuntimeError('No forecasts for today. Check holiday or upstream data availability.')
 

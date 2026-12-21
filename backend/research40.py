@@ -3,6 +3,10 @@ import datetime as dt
 import json,math
 from news36 import evaluate
 
+def calibration(db,now):
+    from model41 import report
+    return report(db,now)
+
 def review(db,now):
     rows=[]
     cutoff=now.astimezone(dt.timezone.utc).isoformat()
