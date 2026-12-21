@@ -1,3 +1,4 @@
+import NewsForecast from './NewsForecast'
 import {Coverage,NavFinder} from './Insights35'
 import EventPanel from './EventPanel'
 import Audit from './Audit34'
@@ -154,14 +155,15 @@ function App(){
  function go(n){P(n);O(false);window.scrollTo(0,0)}
  return <div className={'shell '+(collapsed?'collapsed ':'')+(open?'open':'')}>
  {open&&<button aria-label="Close menu" className="scrim" onClick={()=>O(false)}/>}
- <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>3.9</em></span></div>
+ <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>4.0</em></span></div>
  <nav>{nav.map((n,i)=>{const Icon=icons[i];return <React.Fragment key={n}>{[0,4,7].includes(i)&&<small>{i===0?'Workspace':i===4?'Research':'Tools'}</small>}<button title={n} aria-label={n} aria-current={page===n?'page':undefined} onClick={()=>go(n)}><Icon/><span>{n}</span></button></React.Fragment>})}</nav>
  <button className="worker" onClick={()=>go('System')} title="Worker status"><i className={s?.worker_online&&!error?'online':''}/><span>{error?'API unavailable':!s?'Connecting…':'Scheduled runs'}</span></button></aside>
- <main><header><button className="desktop" aria-label="Toggle sidebar" onClick={()=>C(!collapsed)}><PanelLeft/></button><button className="mobile" aria-label="Open navigation" onClick={()=>O(true)}><Menu/></button><h1>{page}</h1><Refresh/><button aria-label="Switch theme" onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button></header><p>Last daily forecast batch · {s?.jobs?.[0]?.finished?new Date(s.jobs[0].finished).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Loading…'}</p>
+ <main><header><button className="desktop" aria-label="Toggle sidebar" onClick={()=>C(!collapsed)}><PanelLeft/></button><button className="mobile" aria-label="Open navigation" onClick={()=>O(true)}><Menu/></button><h1>{page}</h1><Refresh/><button aria-label="Switch theme" onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button></header><p>Last daily job · {s?.jobs?.[0]?.finished?new Date(s.jobs[0].finished).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Loading…'}</p>
  {(error||de||ae)&&<p role="alert">Data connection failed. Check the API and refresh. Saved values may be stale.</p>}
  {page==='Intraday'&&<Session view={d?.session}/>}
  {page==='Overview'&&<Session view={d?.session} go={go}/>}
  {page==='Overview'&&<Overview data={data} d={d} go={go}/>}
+ {['Overview','Predictions','Learning lab'].includes(page)&&<NewsForecast d={d} compact={page==='Overview'}/>}
  {page==='Stock research'&&<Research d={d}/>}
  {page==='Markets'&&<><Directory data={data} d={d}/><Market data={data}/></>}
  {page==='Predictions'&&<><Ranks d={d}/><ForwardHistory/></>}

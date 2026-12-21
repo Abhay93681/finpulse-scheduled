@@ -70,5 +70,8 @@ def publish_funds(folder):
     except Exception as exc:
         print('AMFI report unavailable',type(exc).__name__)
         rows=[]
+    if not rows:
+        print('Keeping any previously published NAV file with its original dates')
+        return
     (Path(folder)/'nav35.json').write_text(json.dumps(dict(at=now.isoformat(),rows=rows),ensure_ascii=False),encoding='utf8')
     print('AMFI schemes',len(rows))

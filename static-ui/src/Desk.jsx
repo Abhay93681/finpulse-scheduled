@@ -49,6 +49,7 @@ function Brief({stock,data,d,hi=false,intent='overview'}){
  const active=daily?.pending&&Date.parse(daily.created)<=now&&now<end.getTime()
  return <div className="detail"><h3>{stock.name} · {stock.symbol}</h3>
  <small>{stock.sector||'Sector unavailable'} · {price?money(price.close)+' · '+price.session:daily?money(daily.close)+' · '+day:'Daily price unavailable'}</small>
+ {daily?.event36?.version===40&&daily.event36.preview39&&<p>{hi?'News ke saath experimental estimate':'Experimental news estimate'} · ↑ {pct(daily.event36.preview39.up)} · ↓ {pct(daily.event36.preview39.down)} · {daily.event36.events.join(' / ')} · {day}</p>}
  {intent==='news'&&<p>{hi?'Neeche company se judi headlines hain.':'Matched headlines are shown below.'}</p>}
  {intent==='risk'&&<p>{hi?'Risk ka estimate purane returns par hai.':'Risk uses the spread of prior remaining-session returns.'}</p>}
  {intent==='accuracy'&&<p>{stock.symbol} · {track?track.n+' verified · '+pct(track.accuracy)+' correct':'No verified outcomes for this stock'}</p>}

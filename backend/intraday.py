@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 import intelligence32 as smart
+from research40 import missing
 
 IST = ZoneInfo('Asia/Kolkata')
 FILE = 'intraday-v1.json'
@@ -52,6 +53,12 @@ def feature(g,n):
     p=part.Close.iloc[-1]
     return [100*(p/part.Open.iloc[0]-1),100*(p/part.Open.iloc[-min(n,4)]-1),np.log1p(part.Volume.sum())]
 
+def comparable(g,n):
+    # Missing intermediate bars AFTER the cutoff do not affect the opening
+    # features or final reference. Require the exact final bar and opening path.
+    if len(g)<=n or g.index[-1].strftime('%H:%M')!='15:25' or g.Volume.iloc[-1]<=0:return False
+    return True
+
 def forecast(groups,t):
     day=str(t.date())
     if phase(t)!='Intraday' or day not in groups:return None
@@ -63,7 +70,7 @@ def forecast(groups,t):
     if x is None:return None
     history=[]
     for date,h in sorted(groups.items()):
-        if date>=day or len(h)!=75 or h.Volume.iloc[-1]<=0:continue
+        if date>=day or not comparable(h,n):continue
         f=feature(h,n)
         if f is not None:history.append((f,h.Close.iloc[-1]/h.Close.iloc[n-1]-1))
     if len(history)<15:return None
@@ -84,7 +91,8 @@ def settle(records,symbol,groups,t):
     for row in records:
         if row['symbol']!=symbol or row.get('actual') or row['day'] not in groups:continue
         g=groups[row['day']]
-        if len(g)!=75 or g.Volume.iloc[-1]<=0 or g.index[-1]+pd.Timedelta(minutes=35)>t:continue
+        if row.get("created") and dt.datetime.fromisoformat(row["created"])>=g.index[-1]:continue
+        if not comparable(g,1) or g.index[-1]+pd.Timedelta(minutes=35)>t:continue
         idx=pd.Timestamp(row['asof'])-pd.Timedelta(minutes=5)
         if idx not in g.index or not np.isclose(g.loc[idx,'Close'],row['price'],atol=.005,rtol=0):continue
         row.update(actual=direction(g.Close.iloc[-1]/row['price']-1),end_price=float(g.Close.iloc[-1]),verified=t.isoformat())
@@ -107,8 +115,16 @@ def evidence(symbol,t):
 
 def history(symbol,interval):
     import yfinance as yf
-    return yf.Ticker(symbol).history(period='1mo' if interval=='5m' else '5d',interval=interval,
-        auto_adjust=False,timeout=8,raise_errors=True)
+    ticker=yf.Ticker(symbol)
+    def get(period):
+        return ticker.history(period=period,interval=interval,auto_adjust=False,timeout=8,raise_errors=True)
+    if interval!='5m':return get('5d')
+    try:
+        df=get('60d')
+        if not df.empty:return df
+    except Exception as exc:
+        if 'RateLimit' in type(exc).__name__ or '429' in str(exc):raise
+    return get('1mo')
 
 def index_row(name):
     try:
@@ -137,12 +153,14 @@ def update(state,t):
     priority={s.strip().upper().removesuffix('.NS') for s in os.getenv('NEWS_PRIORITY','').split(',')}
     NEWS_TARGETS=set(sorted(NAMES,key=lambda s:cache.get(s,{}).get('checked',''))[:24])
     NEWS_TARGETS.update(sorted(priority & set(NAMES))[:10])
-    if t.weekday()<5 and 555<=t.hour*60+t.minute<=615:NEWS_TARGETS=set(NAMES)
+    if t.weekday()<5 and 480<=t.hour*60+t.minute<555:NEWS_TARGETS=set(NAMES)
     NEWS_TARGETS.update({'SBIN','TCS','RELIANCE','INFY','HDFCBANK'} & set(NAMES))
     with ThreadPoolExecutor(max_workers=4) as pool:
         indices=[r for r in pool.map(index_row,GLOBAL) if r]
-        results=list(pool.map(lambda s:scan(s,t),NAMES))
+        order=sorted(NAMES,key=lambda s:s not in ('SBIN','TCS'))
+        results=list(pool.map(lambda s:scan(s,t),order))
     done=clock()
+    print('Scanned',len(results),'with bars',sum(bool(g) for _,_,_,g in results))
     for s,news,ok,_ in results:
         if s in NEWS_TARGETS:
             previous={n['title']:n for n in cache.get(s,{}).get('news',[]) if n.get('method')=='FinBERT'}
@@ -159,7 +177,8 @@ def update(state,t):
         settle(records,s,groups,done)
         f=forecast(groups,done)
         rows.append(dict(symbol=s,name=NAMES[s],sector=smart.SECTOR.get(s,'Other'),news=news,feed=ok,
-                         checked=cache.get(s,{}).get('checked'),forecast=f))
+                         checked=cache.get(s,{}).get('checked'),forecast=f,
+                         reason=missing(groups,done) if not f and phase(done)=="Intraday" else None))
     from news33 import lookup_for,tags
     import impact39
     lookup=lookup_for(CATALOGUE or [dict(symbol=s+'.NS',name=name) for s,name in NAMES.items()])
@@ -215,5 +234,6 @@ if __name__=='__main__':
     if not state.get('funds',{}).get('items') or (current.hour>=16 and state.get('funds',{}).get('at','')[:10]!=str(current.date())):
         state['funds']=smart.fund_snapshot(state.get('funds',{}),current)
     update(state,clock())
+    print('Fresh estimates',sum(bool(r['forecast']) for r in state['view']['rows']))
     api.upload_file(path_or_fileobj=json.dumps(state,allow_nan=False).encode(),path_in_repo=FILE,
         repo_id=repo,repo_type='dataset',parent_commit=rev,commit_message='FinPulse intraday research')

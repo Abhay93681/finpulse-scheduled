@@ -42,8 +42,11 @@ export function Compare({symbols,d}){
  const rows=symbols.map(s=>d?.research?.stocks?.find(r=>r.symbol===s+'.NS'))
  return <section className="ins35"><h3>{symbols.join(' vs ')} · {d?.research?.anchor}</h3>
  <p>Estimated chance of closing more than 0.5% above the anchor at each horizon.</p>
- <div className="row35">{symbols.map((s,i)=><section key={s}><b>{s}</b>{rows[i]?<>
- {[1,5,20].map(h=><p key={h}>{h} session ↑ {pct(rows[i].horizons[h]?.up)}</p>)}
+ <div className="row35">{symbols.map((s,i)=><section key={s}><b>{s}</b>
+ {(()=>{const row=d?.session?.rows?.find(r=>r.symbol===s), f=row?.forecast
+ return <p>{f&&Date.parse(f.expires)>Date.now()&&Date.parse(f.asof)<=Date.now()?'Intraday at '+new Date(f.asof).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata'})+' IST ↑ '+pct(f.probs.up)+' ↓ '+pct(f.probs.down):row?.reason||'No current intraday forecast'} · {row?.news?.length||0} cached headlines</p>})()}
+ {rows[i]?<>
+ {[1,5,20].map(h=><p key={h}>{h} session ↑ {pct(rows[i].horizons[h]?.up)} · ↓ {pct(rows[i].horizons[h]?.down)}</p>)}
  <small>Daily volatility {pct(rows[i].technical?.volatility)} · {rows[i].matched} matched headlines</small></>:<p>{d?.research?.coverage?.reasons?.[s+'.NS']||'No saved estimate'}</p>}</section>)}</div>
  <p>These estimates can be wrong. Compare only matching horizons.</p></section>
 }

@@ -82,7 +82,7 @@ def articles(row):
     import requests,feedparser
     names=aliases(row['symbol'],row['name'])
     if not names:return [],False
-    q='('+' OR '.join('"'+x+'"' for x in names[:3])+') (stock OR shares OR results) when:2d'
+    q='('+' OR '.join('"'+x+'"' for x in names[:3])+') (stock OR shares OR results OR contract OR earnings OR penalty OR guidance) when:2d'
     try:
         r=requests.get('https://news.google.com/rss/search',params={'q':q,'hl':'en-IN','gl':'IN','ceid':'IN:en'},timeout=7)
         r.raise_for_status()
@@ -133,10 +133,11 @@ def research(d):
         target=(p.shift(-h)/p-1).replace([np.inf,-np.inf],np.nan)
         z=x.join(target.rename('y')).dropna()
         labels=[a.CLASSES.index(a.direction(y)) for y in z.y]
-        if len(z)<150 or len(set(labels))<3:continue
+        if len(z)<150 or len(set(labels))<2:continue
         model=make_pipeline(StandardScaler(),LogisticRegression(C=.07,max_iter=300))
         model.fit(z[x.columns].to_numpy(),labels)
-        forecasts[h]=a.probability(model,x.iloc[-1].to_numpy())
+        from research40 import blend
+        forecasts[h]=blend(a.probability(model,x.iloc[-1].to_numpy()),labels)
     return {k:float(v) for k,v in x.iloc[-1].items()},forecasts
 
 def save(c,s,anchor,created,d,info):
@@ -185,7 +186,9 @@ def run(day):
             bulk.left-=1
         if s not in cache:
             if time.monotonic()>deadline:raise TimeoutError('Batch time budget')
-            cache[s]=a.source_history(s,period='2y')
+            raw=a.source_history(s,period='2y')
+            if raw.empty:raise ValueError('Daily feed returned no rows')
+            cache[s]=raw
             try:
                 df=a.clean_bars(cache[s],day)
                 if s!='^NSEI' and len(df):
@@ -211,11 +214,24 @@ def run(day):
         cache.pop('^NSEI',None)
         try:dates=list(a.clean_bars(hist('^NSEI'),day).session)
         except Exception:print('Verification waiting for benchmark')
+    if not dates or dates[-1]!=day:
+        # Only infer a calendar if both priority listings independently agree.
+        frames=[list(a.clean_bars(cache[s],day).session) for s in ('SBIN.NS','TCS.NS') if s in cache and 'Close' in cache[s]]
+        if len(frames)==2 and len(frames[0])>=195 and frames[0][-225:]==frames[1][-225:] and frames[0][-1]==day:
+            # For archive discovery only. Never settle on a proxy calendar.
+            archive_dates=frames[0]
+        else:archive_dates=dates
+    else:archive_dates=dates
     if os.getenv('FP_BROAD')=='1':
         from bulk38 import Reader
-        bulk=Reader(dates,day,time.monotonic()+390,min(500,max(10,int(os.getenv('FP_DAILY_LIMIT') or '300'))))
+        bulk=Reader(archive_dates,day,time.monotonic()+390,min(500,max(10,int(os.getenv('FP_DAILY_LIMIT') or '300'))))
         # Process complete bulk histories before individual fallbacks. Keep priority rotating fairly.
         rows.sort(key=lambda r:(r['symbol'] not in ('SBIN.NS','TCS.NS'),len(bulk.pool.get(r['symbol'],()))<195))
+    if bulk:
+        for s in ('SBIN.NS','TCS.NS'):
+            if s in cache:
+                check=a.clean_bars(cache[s],day)
+                if check.empty or check.session.iloc[-1]!=day or len(check)<195:cache.pop(s,None)
     if dates:print(a.verify_adaptive(history=settle_history,batch=2*coverage35.capacity(),calendar=dates))
     if dates:
         with closing(connect()) as c,c:
@@ -232,6 +248,13 @@ def run(day):
                     with closing(connect()) as c,c:settle(c,group,dates,d)
             except Exception as e:print('Long check deferred',s,type(e).__name__)
     if not rows:return
+    # Include names with timely headlines in the fallback budget, after core names.
+    import news33
+    lookup=news33.lookup_for(rows)
+    with closing(connect()) as db:
+        since=a.stamp(a.clock()-dt.timedelta(hours=48))
+        tagged={s+'.NS' for (title,) in db.execute('SELECT title FROM news WHERE fetched>=? AND title IS NOT NULL',(since,)) for s in news33.tags(lookup,title)}
+    rows.sort(key=lambda r:0 if r['symbol'] in ('SBIN.NS','TCS.NS') else 1 if r['symbol'] in a.ALIASES or r['tier']==50 else 2 if r['symbol'] in tagged else 3)
     ok,method=gather(rows[:120])
     if bulk:
         bulk.left=min(500,max(10,int(os.getenv('FP_DAILY_LIMIT') or '300')))
@@ -257,6 +280,7 @@ def run(day):
             if s in cache or s in ('SBIN.NS','TCS.NS') or len(bulk.pool.get(s,()))>=195:ready.append(row)
             else:missing.append(row)
         rows=ready+missing[:bulk.left]
+        rows.sort(key=lambda r:r['symbol'] not in ('SBIN.NS','TCS.NS'))
     print(a.record_adaptive(history=fetch,selection=rows,feed_ok=ok))
     with closing(connect()) as c,c:
         c.execute('INSERT OR REPLACE INTO fp_runs VALUES(?,?)',(day,json.dumps(dict(index=mode,bulkDays=bulk.days if bulk else 0,bulkSymbols=len(bulk.used) if bulk else 0,limit=coverage35.capacity(),queries=min(120,len(rows)),feeds=len(ok),method=method))))
@@ -296,4 +320,5 @@ def snapshot(c,state):
             state[k]=sorted([dict(symbol=s,close=r['close'],probs=r['horizons'][1]) for s,r in latest.items()
               if r['pending'] and a.winner(r['horizons'][1])==k],key=lambda r:r['probs'][k],reverse=True)[:5]
     import audit34
-    return dict(audit=audit34.summary(c),anchor=anchor,run=json.loads(run[0]) if run else {},stocks=list(latest.values()),report=report,errors=errors)
+    from research40 import review
+    return dict(news40=review(c,a.clock()),audit=audit34.summary(c),anchor=anchor,run=json.loads(run[0]) if run else {},stocks=list(latest.values()),report=report,errors=errors)

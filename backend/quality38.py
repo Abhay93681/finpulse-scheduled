@@ -17,6 +17,7 @@ def eligible(sym,title):
     s=sym.split('.')[0]
     t=title.rsplit(' - ',1)[0]
     if OFF.search(t):return False
+    if s=='TITAN' and re.search(r'\btitan (?:minerals|international|machinery|pharmaceuticals)\b',t,re.I):return False
     if s=='TCS' and re.search(r'\b(?:tax collected at source|TDS|LRS|foreign remittance|income tax)\b',t,re.I) and 'Tata Consultancy' not in t:return False
     if s=='SBIN' and re.search(r'\bSBI (?:life|mf|mutual|cards?|general|securities|funds|ETF)\b',t,re.I) and not re.search('State Bank of India',t,re.I):return False
     if s in RULES and not re.search(RULES[s],t,re.I):return False

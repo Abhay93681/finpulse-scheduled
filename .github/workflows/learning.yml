@@ -1,13 +1,13 @@
 name: FinPulse daily learning
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['backend/research40.py', '.github/workflows/learning.yml']
   schedule:
     - cron: '47 10,12 * * 1-5'
 permissions:
   contents: read
-concurrency:
-  group: finpulse-daily
-  cancel-in-progress: false
 jobs:
   window:
     name: Check daily learning time (IST)
@@ -34,6 +34,9 @@ jobs:
           echo "$message" >> "$GITHUB_STEP_SUMMARY"
   learn:
     needs: window
+    concurrency:
+      group: finpulse-private-ledger
+      cancel-in-progress: false
     if: needs.window.outputs.eligible == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -50,6 +53,11 @@ jobs:
         run: |
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install 'transformers>=4.45,<5'
+      - name: Check forecast logic with offline fixtures
+        working-directory: backend
+        run: python -m unittest discover -s tests
+        env:
+          OPENBLAS_NUM_THREADS: '1'
       - name: Verify intraday calls after close
         continue-on-error: true
         run: python backend/intraday.py

@@ -46,7 +46,7 @@ export default function Session({view,go}){
  {f.impact39&&<div><b>News effect · {f.impact39.applied?'Applied':f.impact39.strength?'Experiment only':'Unchanged'}</b>
  <p>{f.impact39.events.join(' / ')||'No event'} · {f.impact39.reason}</p>
  {f.impact39.strength!==0&&<p>Before → news estimate · Up {pct(f.impact39.before.up)} → {pct(f.impact39.after.up)} · Down {pct(f.impact39.before.down)} → {pct(f.impact39.after.down)}</p>}</div>}
- <p>{signal(f.probs)} · {f.model} · {f.risk} variability · Historical return SD {f.sigma.toFixed(2)}% over {f.samples} sessions · Expires {time(f.expires)} IST</p></>:<p>{f?'Expired bar · '+time(f.asof)+' IST':'No eligible intraday bar or forecast'}</p>}
+ <p>{signal(f.probs)} · {f.model} · {f.risk} variability · Historical return SD {f.sigma.toFixed(2)}% over {f.samples} sessions · Expires {time(f.expires)} IST</p></>:<p>{f?'Expired bar · '+time(f.asof)+' IST':r.reason||'No eligible intraday bar or forecast'}</p>}
  {r.news.map(n=><p key={n.url}><a href={n.url} target="_blank" rel="noreferrer">{n.title}</a> · {n.tone} · {n.method||'headline rules'} · {time(n.at)} IST</p>)}
  {!r.news.length&&<small>{!r.checked?'Waiting for rotation':r.feed?'No matching headlines':'News feed unavailable'}</small>}</div>})}{limit<matches.length&&<button onClick={()=>L(limit+15)}>Show more · {matches.length-limit} remaining</button>}</article>
  <article><h2>Intraday verification</h2><p>{view.total} recorded · {view.verified} verified · Accuracy {view.verified?pct(view.correct/view.verified):'not measured'}</p>

@@ -21,7 +21,11 @@ def event(title):
     if re.search(r'\b(no|never|fails?|failed|unlikely|denied|fake|denial|if|unverified|reportedly|would|might|eyes|seeks|proposed|without|rumou?rs?|might|not|may|could|denies|expected|likely|considering|plans to|reportedly|target price|preview|forecast|estimates?|unconfirmed|no evidence)\b',t) or '?' in title:return 'uncertain',0
     t=re.sub(r'\b(profit|earnings|pat) (?:has |is )?(?:increased|jumped|rose|surged|grew|jump|rise|growth|surge|soars|soared)\b',r'\1 rises',t)
     t=re.sub(r'\b(profit|earnings|pat) (?:has |is )?(?:declined|fell|fall|drop|dropped|slumped|plunged|slides|slumps|plunges|decline)\b',r'\1 falls',t)
+    if re.search(r'\b(?:tax demand|show cause|penalty order|court order|restraining order|order to pay|fraud allegations?|appeal against|set aside|withdrawn|reversed|in talks|aims to|subject to)\b',t):return 'uncertain',0
     tests=[
+        ('earnings',r'(?:reports|posts) (?:a )?(?:rise|jump|increase|growth) in (?:net )?profit|returns to profit|turns profitable|loss (?:narrows|shrinks)',r'(?:reports|posts) (?:a )?(?:drop|decline|fall) in (?:net )?profit|swings to (?:a )?loss|loss widens'),
+        ('order',r'(?:awarded|signs|signed|clinches) (?:\w+ ){0,6}(?:contract|deal)|receives letter of award',r'contract (?:cancelled|terminated)|loses (?:\w+ ){1,4}contract'),
+        ('regulatory',r'(?:usfda|fda) (?:clears|approves)|approval granted',r'(?:sebi|rbi) fines|receives (?:an? )?(?:usfda|fda) warning letter|licen[cs]e suspended'),
         ('earnings',r'(?:net profit|profit|pat|earnings) (?:up|rises|surges|jumps|grows|doubles|increases|climbs)',r'(?:net profit|profit|pat|earnings) (?:down|falls|slips|drops|declines|shrinks)|posts net loss'),
         ('order',r'(?:wins|won|secures|secured|bags|bagged|receives|received) (?:\w+ ){0,7}(?:contract|orders?|deal)',r'loses (?:a )?(?:contract|order)|order (?:cancelled|cancellation)'),
         ('guidance',r'(?:raises|lifts) (?:\w+ ){0,2}(?:guidance|outlook)',r'(?:cuts|lowers) (?:\w+ ){0,2}(?:guidance|outlook)|profit warning'),
@@ -99,6 +103,7 @@ def freeze(items,at,price,report):
     e=evidence(items,at)
     from impact39 import make_trial
     trial39=make_trial(price,items,at)
+    e['version']=40
     e['preview39']=trial39['after'] if trial39['strength'] else None
     beta=report['beta']
     e.update(at=at.isoformat(),base=price,trial=adjust(price,beta*e['strength']) if beta and e['strength'] else None)

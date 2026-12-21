@@ -17,6 +17,8 @@ def sources():
     for s in symbols:
         yield s,'https://news.google.com/rss/search',dict(q='('+NAMES.get(s,s)+') (stock OR shares OR profit OR order) when:2d',hl='en-IN',gl='IN',ceid='IN:en')
     yield 'India','https://news.google.com/rss/search',dict(q='(NSE OR BSE) Indian stocks when:1d',hl='en-IN',gl='IN',ceid='IN:en')
+    for k,terms in [('Results','("net profit" OR "quarterly earnings" OR "profit warning")'),('Contracts','("wins order" OR "secures contract" OR "letter of award")'),('Regulators','("RBI fines" OR "SEBI penalty" OR "USFDA approval" OR "rating downgraded")')]:
+        yield k,'https://news.google.com/rss/search',dict(q=terms+' (NSE OR BSE OR shares OR India) when:1d',hl='en-IN',gl='IN',ceid='IN:en')
     yield 'Yahoo','https://feeds.finance.yahoo.com/rss/2.0/headline',dict(s=','.join(x+'.NS' for x in symbols),region='IN',lang='en-IN')
     yield 'GDELT','https://api.gdeltproject.org/api/v2/doc/doc',dict(query='("Indian stocks" OR "Indian shares" OR "State Bank of India" OR "Tata Consultancy Services") sourcelang:english',mode='artlist',format='json',timespan='1d',sort='datedesc',maxrecords=100)
 

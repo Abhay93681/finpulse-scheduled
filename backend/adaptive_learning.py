@@ -50,7 +50,7 @@ def init_adaptive():
                 c.execute(f"CREATE TRIGGER IF NOT EXISTS {table}_no_{op.lower()} BEFORE {op} ON {table} BEGIN SELECT RAISE(ABORT,'immutable prospective record'); END")
 
 def direction(change):
-    return 'up' if change > .005 else 'down' if change < -.005 else 'side'
+    return 'up' if change > .0050000001 else 'down' if change < -.0050000001 else 'side'
 
 def winner(probs):
     return max(CLASSES,key=lambda k:probs[k])
@@ -95,7 +95,8 @@ def fitted_price(d):
     model.fit(training[x.columns].to_numpy(),training.y.astype(int))
     latest=x.iloc[-1]
     probs=probability(model,latest.to_numpy())
-    return dict(latest),probs
+    from research40 import blend
+    return dict(latest),blend(probs,training.y.astype(int).tolist())
 
 def parse_timestamp(value):
     try:
@@ -142,7 +143,7 @@ def company_news(symbol,name,index):
         from news33 import relevant as matches, key as news_key
         key=news_key(title)
         if 'tags' in row and row['tags']!=[symbol.split('.')[0]]:continue
-        if not matches(symbol,title) or not pattern or not re.search(pattern,title,re.I) or key in seen:continue
+        if not str(row.get('url','')).startswith('https://') or not matches(symbol,title) or not pattern or not re.search(pattern,title,re.I) or key in seen:continue
         if re.search(r'share price.*(chart|live)|top \d+ stocks|shopping',title,re.I):continue
         seen.add(key)
         # FinBERT classification is only used if already present at snapshot time.
@@ -263,7 +264,7 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
             if fitted is None:raise ValueError('Insufficient history or class diversity')
             technical,price=fitted; headlines=company_news(symbol,row['name'],(news[0],by_symbol[symbol.split('.')[0]]))
             headlines['price_source']=d.attrs.get('source','Daily price feed')
-            if feed_ok is not None:headlines["feed_available"]=symbol in feed_ok or news[0] or bool(headlines['matched'])
+            if feed_ok is not None:headlines["feed_available"]=symbol in feed_ok or bool(headlines['matched'])
             x=feature_vector(technical,price,headlines)
             headlines['news33']=news33.experiment(headlines['headlines'],start,price,comparison)
             event=headlines['event36']=news36.freeze(headlines['headlines'],start,price,event_report)
@@ -286,6 +287,7 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
                     import audit34
                     extra[0].update(audit34.diagnostics(d))
                 except Exception as err:log.warning('Diagnostics skipped %s %s',symbol,type(err).__name__)
+            if model=='price-v1':model='price-v40'
             created=get_time()
             if created.astimezone(IST).date()!=local.date():break
             with closing(connect()) as c,c:

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["static-ui/src/NewsDesk.jsx", "backend/publish_dashboard.py"]
+    paths: ['static-ui/**', 'backend/**', '.github/workflows/dashboard.yml']
   workflow_run:
     workflows: ["FinPulse daily learning", "FinPulse morning and intraday"]
     types: [completed]
@@ -13,7 +13,7 @@ permissions:
 concurrency: finpulse-dashboard
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

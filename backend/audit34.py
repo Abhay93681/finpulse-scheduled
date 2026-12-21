@@ -24,7 +24,10 @@ def historical(d):
         m=make_pipeline(StandardScaler(),LogisticRegression(C=.2,max_iter=300))
         m.fit(train[x.columns],train.target.astype(int))
         p=m.predict_proba(test[x.columns])
+        from research40 import blend
+        labels=train.target.astype(int).tolist()
         for row,label in zip(p,test.target.astype(int)):
+            row=np.array(list(blend(dict(zip(a.CLASSES,row)),labels).values()))
             scores.append((int(row.argmax()==label),int(train.target.mode().iloc[0]==label),
                            float(((row-np.eye(3)[label])**2).sum())))
     acc,base,brier=np.mean(scores,axis=0)

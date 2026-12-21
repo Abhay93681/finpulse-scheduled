@@ -13,7 +13,7 @@ def export(folder,session=None):
         import coverage35
         research['coverage']=coverage35.status(c,state,research['stocks'],catalogue)
         histories={}
-        for symbol, in c.execute('SELECT symbol FROM prices GROUP BY symbol ORDER BY max(session) DESC,symbol LIMIT 500'):
+        for symbol, in c.execute('SELECT symbol FROM prices GROUP BY symbol ORDER BY max(session) DESC,symbol NOT IN ("SBIN.NS","TCS.NS"),symbol LIMIT 500'):
             histories[symbol]=[dict(r) for r in c.execute('SELECT session,close FROM prices WHERE symbol=? ORDER BY session DESC LIMIT 252',(symbol,))][::-1]
         prices=[dict(r) for r in c.execute('SELECT p.symbol,p.session,p.close FROM prices p JOIN (SELECT symbol,max(session) AS session FROM prices GROUP BY symbol) USING(symbol,session) ORDER BY session DESC,symbol')]
         news=[dict(r) for r in c.execute("SELECT title,url,published,sentiment,score FROM news WHERE url LIKE 'https://%' ORDER BY fetched DESC LIMIT 5000")]
@@ -58,4 +58,4 @@ if __name__=='__main__':
         o['news']=sorted(merged.values(),key=lambda r:r['published'],reverse=True)[:2000]
         o['rssCount']=len(fallback['news'])
         (folder/'snapshot.json').write_text(json.dumps(snap,allow_nan=False),encoding='utf8')
-        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 3.6 dashboard')
+        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 4.0 dashboard')
