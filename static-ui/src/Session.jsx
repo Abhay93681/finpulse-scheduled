@@ -9,7 +9,7 @@ function nextScan(ms){
  for(let i=0;i<2;i++){
   const d=new Date(india)
   d.setUTCDate(india.getUTCDate()+i)
-  const slots=[0,6].includes(d.getUTCDay())?[420,1260]:[420,480,510,540,560,565,570,585,600,615,630,645,660,675,690,705,720,735,750,765,780,795,810,825,840,855,870,885,900,945,977,1097,1260]
+  const slots=[0,6].includes(d.getUTCDay())?[473]:[492,557,582,589,617,647,677,707,737,767,797,827,857,887,917,937,977,1169,1301]
   for(const m of slots){
    const target=d.setUTCHours(0,m,0,0)-19800000
    if(target>ms)return time(target)+' IST · in '+Math.ceil((target-ms)/60000)+' min'

@@ -43,13 +43,13 @@ def score(rows,key):
 def report(records,now):
     unique=first(records,now)
     rows=[r for r in unique if resolved(r,now) and valid(r.get('probs'))]
-    pairs=[r for r in rows if valid(r.get('trial45'))]
+    pairs=[dict(r,comparison46=r.get('control46',r['probs'])) for r in rows if valid(r.get('trial45'))]
     bands=[]
     for threshold in (.60,.70,.80,.90,.99):
         selected=[r for r in rows if max(r['probs']['up'],r['probs']['down'])>=threshold and max(r['probs'],key=r['probs'].get) in ('up','down')]
         bands.append(dict(threshold=threshold,n=len(selected),correct=sum(max(r['probs'],key=r['probs'].get)==r['actual'] for r in selected)))
     return dict(recorded=len(unique),days=len({r['day'] for r in rows}),published=score(rows,'probs'),bands=bands,
-        pairedDays=len({r['day'] for r in pairs}),pairedBase=score(pairs,'probs'),pairedTrial=score(pairs,'trial45'))
+        pairedDays=len({r['day'] for r in pairs}),pairedBase=score(pairs,'comparison46'),pairedTrial=score(pairs,'trial45'))
 
 def add_trials(records,rows,now):
     train=[r for r in first(records,now) if r['day']<str(now.astimezone(IST).date()) and resolved(r,now) and

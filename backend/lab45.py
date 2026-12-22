@@ -66,7 +66,8 @@ def load(db,now):
         start=dt.datetime.fromisoformat(issued).astimezone(IST)
         stamp=dt.datetime.fromisoformat(checked)
         if str(start.date())!=day or start.hour<16 or stamp>now or stamp<dt.datetime.fromisoformat(end+'T16:00:00').replace(tzinfo=IST):continue
-        data[day].append((json.loads(raw),y,json.loads(p)))
+        item=json.loads(raw)
+        data[day].append((item,y,item.get('control46',json.loads(p))))
     return data
 
 def train(data):

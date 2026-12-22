@@ -213,8 +213,13 @@ def training_state(asof,fit=False):
         from collections import Counter
         sizes=Counter(r['anchor'] for r in usable)
         weight=np.array([len(usable)/(len(sizes)*sizes[r['anchor']]) for r in usable])
-        model.fit(np.array([json.loads(r['features']) for r in usable]),[CLASSES.index(r['actual_direction']) for r in usable],
-                  standardscaler__sample_weight=weight,logisticregression__sample_weight=weight)
+        try:
+            model.fit(np.array([json.loads(r['features']) for r in usable]),[CLASSES.index(r['actual_direction']) for r in usable],
+                      standardscaler__sample_weight=weight,logisticregression__sample_weight=weight)
+        except Exception as exc:
+            log.warning('Adaptive fit failed %s; incumbent retained',type(exc).__name__)
+            model=None
+            report['active']=False
     return model,report
 
 def attempt(kind,symbol,anchor,status,detail,t):
@@ -246,11 +251,16 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
     import news33
     import news36
     with closing(connect()) as db:
-        import feedback43,forward44,lab45
-        models45=None
+        import feedback43,forward44,lab45,autopilot46
+        models45=None; gate46={}
         if report['enabled']:
-            try:models45=lab45.train(lab45.load(db,start))
-            except Exception as err:log.warning('Trial models unavailable %s',type(err).__name__)
+            try:
+                samples45=lab45.load(db,start)
+                gate46=autopilot46.daily(samples45)
+                models45=lab45.train(samples45)
+            except Exception as err:
+                gate46={}
+                log.warning('Trial models unavailable %s; incumbent retained',type(err).__name__)
         w44=forward44.report(db,start)['weights'] if report['enabled'] else None
         offsets,_=feedback43.state(db,start) if report['enabled'] else ({},None)
         comparison=news33.table(db,start)
@@ -315,6 +325,14 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
             if w44:
                 headlines['forward44']=forward44.freeze(d,chosen,trial43,event,w44)
             if trial43:headlines['online43']=trial43
+            item=headlines.get('lab45')
+            if item:
+                item['control46']=dict(chosen)
+                selected=autopilot46.choose(chosen,item.get('trial'),gate46)
+                if selected is not chosen:
+                    chosen=selected
+                    model+=' + validated ensemble 46'
+                    item['promoted46']=True
             created=get_time()
             if created.astimezone(IST).date()!=local.date():break
             with closing(connect()) as c,c:

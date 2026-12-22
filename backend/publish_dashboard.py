@@ -10,10 +10,12 @@ def export(folder,session=None):
     with closing(core.connect()) as c:
         import schedule43,feedback43,forward44
         research=v3.snapshot(c,state)
-        import lab45
+        import lab45,autopilot46
         research['lab45']=dict(**lab45.dashboard(state),**lab45.report(lab45.load(c,a.clock())))
+        research['autopilot46']=autopilot46.daily(lab45.load(c,a.clock()))
         research['forward44']=forward44.report(c,a.clock())
         research['schedule43']=schedule43.status()
+        research['intradaySchedule46']=schedule43.status('intraday.yml','scan','backend/intraday.py')
         research['paper43']=feedback43.paper(c,a.clock())
         research['feedback43']=feedback43.state(c,a.clock())[1]
         catalogue=[dict(r) for r in c.execute('SELECT u.symbol,u.name,i.sector FROM market_universe u LEFT JOIN fp_index i USING(symbol) ORDER BY u.symbol')]
@@ -28,8 +30,9 @@ def export(folder,session=None):
         news=news33.index(news,catalogue,session,now)
         comparison=news33.table(c,now)
         research['events']=news36.report(c,now)
-        last=c.execute("SELECT finished FROM jobs WHERE name='scheduled_run' ORDER BY id DESC LIMIT 1").fetchone()
+        last=c.execute("SELECT finished,status,detail FROM jobs WHERE name='scheduled_run' ORDER BY id DESC LIMIT 1").fetchone()
     if not last:raise RuntimeError('Missing batch data')
+    research['lastRun46']=dict(at=last[0],status=last[1],detail=last[2],published=now.isoformat())
     result=dict(session=session,research=research,last=last[0],adaptive=state,history=histories,overview=dict(asof=now.isoformat(),comparison=comparison,catalogue=catalogue,prices=prices,news=news))
     (folder/'snapshot.json').write_text(json.dumps(result,allow_nan=False),encoding='utf8')
     (folder/'README.md').write_text('---\ntitle: FinPulse Dashboard\nsdk: static\napp_file: index.html\n---\nScheduled research dashboard.\n',encoding='utf8')
@@ -41,11 +44,15 @@ if __name__=='__main__':
     if info.sdk!='static':raise RuntimeError('Expected Static HTML Space')
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['FINPULSE_DB']=str(Path(tmp)/'ledger.db')
-        restore(os.environ['FINPULSE_DB'])
+        token=os.environ['FP_TOKEN']
+        dataset=HfApi(token=token)
+        data_info=dataset.dataset_info(os.environ['HF_DATASET'])
+        if not data_info.private:raise RuntimeError('Use a private dataset')
+        restore(os.environ['FINPULSE_DB'],revision=data_info.sha)
         folder=Path('static-ui/dist')
         from intraday import load
         token=os.environ['FP_TOKEN']
-        _,state=load(HfApi(token=token),os.environ['HF_DATASET'],token)
+        _,state=load(dataset,os.environ['HF_DATASET'],token,info=data_info)
         export(folder,state.get('view'))
         import audit34,coverage35
         coverage35.publish_funds(folder)
@@ -65,4 +72,15 @@ if __name__=='__main__':
         o['news']=sorted(merged.values(),key=lambda r:r['published'],reverse=True)[:2000]
         o['rssCount']=len(fallback['news'])
         (folder/'snapshot.json').write_text(json.dumps(snap,allow_nan=False),encoding='utf8')
-        client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 4.3 dashboard')
+        # The backup schedule is independent of the scan. Retry transient Space writes here.
+        import time
+        for attempt in range(3):
+            try:
+                client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 4.6 dashboard')
+                break
+            except Exception as exc:
+                code=getattr(getattr(exc,'response',None),'status_code',None)
+                retryable=(code in (408,409,429,500,502,503,504) or type(exc).__name__ in ('ReadTimeout','ConnectTimeout','ConnectError','RemoteProtocolError'))
+                if not retryable or attempt==2:raise
+                print('Transient publish error; retry',attempt+1,type(exc).__name__)
+                time.sleep(5*(attempt+1))

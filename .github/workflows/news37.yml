@@ -5,8 +5,8 @@ on:
     branches: [main]
     paths: ['backend/pulse37.py', '.github/workflows/news37.yml']
   schedule:
-    # UTC. Half-hourly 08:07 to 16:37 IST on weekdays, twice daily otherwise.
-    - cron: '7,37 3-10 * * 1-5'
+    # UTC. Hourly scheduled news plus a morning and an evening briefing.
+    - cron: '7 3-10 * * 1-5'
     - cron: '37 2 * * 1-5'
     - cron: '7 11 * * 1-5'
     - cron: '23 1,15 * * *'

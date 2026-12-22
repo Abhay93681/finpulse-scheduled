@@ -33,13 +33,13 @@ class Audit(unittest.TestCase):
 
     def test_shadow_and_gate(self):
         def example(i):
-            day='2026-12-%02d'%(1+i%10)
+            day=(dt.date(2026,11,1)+dt.timedelta(days=i%20)).isoformat()
             actual=s.LABELS[i%3]
-            return dict(day=day,verified=day,features=[i%3,1],actual=actual,
+            return dict(day=day,symbol='S'+str(i//20),created=day+'T09:45:00+05:30',asof=day+'T09:40:00+05:30',verified=day+'T16:00:00+05:30',features=[float(i%3)]*16,actual=actual,
                 shadow={k:.8 if k==actual else .1 for k in s.LABELS},base=dict(up=.4,side=.3,down=.3))
         data=[example(i) for i in range(300)]
         def run(n):
-            f={'probs':dict(up=.38,down=.32,side=.30),'features':[2,1]}
+            f={'probs':dict(up=.38,down=.32,side=.30),'features':[2.]*16}
             a=s.learn(data[:n],[dict(forecast=f)],'2026-12-19')
             json.dumps(f,allow_nan=False)
             return a['stage'],f['signal']

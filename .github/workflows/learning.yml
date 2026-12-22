@@ -3,15 +3,15 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['backend/lab45.py', 'backend/forward44.py', 'backend/research40.py', '.github/workflows/learning.yml']
+    paths: ['backend/autopilot46.py', 'backend/cloud.py', 'backend/lab45.py', 'backend/forward44.py', 'backend/research40.py', '.github/workflows/learning.yml']
   schedule:
-    # IST 16:17, 18:17; gap checks 19:29, 21:41 and 22:46
-    - cron: '47 10,12 * * 1-5'
-    - cron: '11 16 * * 1-5'
+    # 16:17, 19:29, 21:41 IST: multiple chances after close.
+    - cron: '47 10 * * 1-5'
     - cron: '59 13 * * 1-5'
-    - cron: '16 17 * * 1-5'
+    - cron: '11 16 * * 1-5'
 permissions:
   contents: read
+  actions: read
 jobs:
   window:
     name: Check daily learning time (IST)
@@ -40,10 +40,12 @@ jobs:
     needs: window
     concurrency:
       group: finpulse-private-ledger
-      cancel-in-progress: false
+      queue: max
     if: needs.window.outputs.eligible == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    outputs:
+      worked: ${{ steps.batch.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -51,56 +53,33 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: backend/requirements.txt
-      - name: Check saved forecasts before late recovery
+      - name: Check durable state before recovery
         id: recovery
-        if: github.event_name == 'schedule' && github.event.schedule != '47 10,12 * * 1-5'
+        if: github.event_name == 'schedule' && github.event.schedule != '47 10 * * 1-5'
         env:
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
+          FP_SLOT: ${{ github.event.schedule }}
         run: |
           python -m pip install 'huggingface_hub>=0.27,<2'
-          python - <<'PYTHON'
-          import os, sys, tempfile, sqlite3
-          from contextlib import closing
-          from datetime import datetime
-          from zoneinfo import ZoneInfo
-          from pathlib import Path
-          sys.path.insert(0,'backend')
-          from cloud import restore
-          day = datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
-          with tempfile.TemporaryDirectory() as folder:
-              db = Path(folder)/'snapshot.db'
-              count = 0
-              listed = 0
-              if restore(db,optional=True):
-                  with closing(sqlite3.connect(db)) as con:
-                      if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='adaptive_forecasts'").fetchone():
-                          count = con.execute("SELECT count(*) FROM adaptive_forecasts WHERE anchor=?", (day,)).fetchone()[0]
-                      if con.execute("SELECT 1 FROM sqlite_master WHERE name='market_universe'").fetchone():
-                          listed = con.execute("SELECT count(*) FROM market_universe").fetchone()[0]
-                          count = con.execute("SELECT count(*) FROM adaptive_forecasts JOIN market_universe USING(symbol) WHERE anchor=?", (day,)).fetchone()[0] if count else 0
-          complete = count > 0 and (not listed or 100*count >= 99*listed)
-          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
-              print('saved=' + ('yes' if complete else 'no'), file=out)
-          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
-              print(f'{day} IST: {count} daily forecasts saved. ' + ('No extra scan required.' if complete else 'Starting missing-symbol scan.'),file=out)
-          PYTHON
-      - if: steps.recovery.outputs.saved != 'yes'
+          python backend/recovery46.py
+      - name: Install research dependencies
+        if: steps.recovery.outputs.skip != 'true'
         run: python -m pip install -r backend/requirements.txt
-      - if: steps.recovery.outputs.saved != 'yes' && vars.ENABLE_FINBERT == 'true'
+      - if: steps.recovery.outputs.skip != 'true' && vars.ENABLE_FINBERT == 'true'
         continue-on-error: true
         run: |
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install 'transformers>=4.45,<5'
-      - if: steps.recovery.outputs.saved != 'yes'
-        name: Check forecast logic with offline fixtures
+      - name: Check forecast logic with offline fixtures
+        if: steps.recovery.outputs.skip != 'true'
         working-directory: backend
         run: python -m unittest discover -s tests
         env:
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
-      - if: steps.recovery.outputs.saved != 'yes'
-        name: Verify intraday calls after close
+      - name: Verify intraday calls after close
+        if: steps.recovery.outputs.skip != 'true'
         continue-on-error: true
         run: python backend/intraday.py
         env:
@@ -109,8 +88,9 @@ jobs:
           MF_SCHEMES: ${{ vars.MF_SCHEMES }}
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
-      - if: steps.recovery.outputs.saved != 'yes'
-        name: Run python backend/cloud.py
+      - name: Run python backend/cloud.py
+        id: batch
+        if: steps.recovery.outputs.skip != 'true'
         run: python backend/cloud.py
         env:
           MF_SCHEMES: ${{ vars.MF_SCHEMES }}
@@ -123,3 +103,8 @@ jobs:
           AUTO_LEARNING: 'true'
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
+  publish:
+    needs: learn
+    if: needs.learn.result == 'success' && needs.learn.outputs.worked == 'true'
+    uses: ./.github/workflows/dashboard.yml
+    secrets: inherit

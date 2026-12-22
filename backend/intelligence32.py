@@ -94,25 +94,39 @@ def score(pairs,key):
     return dict(accuracy=sum(max(r[key],key=r[key].get)==r['actual'] for r in pairs)/len(pairs),
         loss=-sum(math.log(max(1e-9,r[key][r['actual']])) for r in pairs)/len(pairs))
 
-def learn(records,rows,day):
-    train=[r for r in records if r.get('actual') in LABELS and r['day']<day and r.get('features') and r.get('verified','')[:10]<=day]
-    dates=len({r['day'] for r in train})
-    paired=[r for r in train if r.get('shadow')]
+def learn(records,rows,day,now=None):
+    import intraday45,autopilot46
+    from collections import Counter
+    now=now or dt.datetime.fromisoformat(day+'T00:00:00').replace(tzinfo=intraday45.IST)
+    train=[r for r in intraday45.first(records,now) if r['day']<day and intraday45.resolved(r,now)
+        and isinstance(r.get('features'),list) and len(r['features'])==16 and all(math.isfinite(x) for x in r['features'])]
+    recent=set(sorted({r['day'] for r in train})[-60:])
+    train=[r for r in train if r['day'] in recent]
+    dates=len(recent)
+    paired=[r for r in train if intraday45.valid(r.get('base')) and intraday45.valid(r.get('shadow'))]
     base,alt=score(paired,'base'),score(paired,'shadow')
     sessions=len({r['day'] for r in paired})
-    eligible=len(paired)>=300 and sessions>=10 and alt['loss']<.98*base['loss'] and alt['accuracy']>=base['accuracy']
+    policy=autopilot46.gate((r['day'],r['actual'],r['base'],r['shadow']) for r in paired)
+    eligible=policy['eligible']
     model=None
-    if len(train)>=150 and dates>=5 and len({r['actual'] for r in train})==3:
+    if len(train)>=150 and dates>=5 and min(sum(r['actual']==k for r in train) for k in LABELS)>=20:
         from sklearn.linear_model import LogisticRegression
         from sklearn.pipeline import make_pipeline
         from sklearn.preprocessing import StandardScaler
-        model=make_pipeline(StandardScaler(),LogisticRegression(C=.08,max_iter=400))
-        model.fit([r['features'] for r in train],[r['actual'] for r in train])
+        try:
+            model=make_pipeline(StandardScaler(),LogisticRegression(C=.08,max_iter=400))
+            sizes=Counter(r['day'] for r in train)
+            model.fit([r['features'] for r in train],[r['actual'] for r in train],
+                logisticregression__sample_weight=[len(train)/dates/sizes[r['day']] for r in train])
+        except Exception as exc:
+            model=None;eligible=False
+            print('Context fit failed; using price neighbours',type(exc).__name__)
+
     for r in rows:
         f=r['forecast']
         if not f:continue
         f['base']=f['probs'].copy()
-        if model:
+        if model and len(f.get('features',[]))==16:
             f['shadow']=dict(zip(model.classes_,map(float,model.predict_proba([f['features']])[0])))
             if eligible:f['probs']=f['shadow']
         p=f['probs']

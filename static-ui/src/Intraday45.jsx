@@ -10,6 +10,6 @@ export default function Intraday45({view}){
  <h3>Directional probability audit</h3><div className="scroll"><table><thead><tr><th>Minimum score</th><th>Verified calls</th><th>Correct</th><th>Observed accuracy</th></tr></thead><tbody>{r.bands.map(x=><tr key={x.threshold}><td>{pct(x.threshold)}</td><td>{x.n}</td><td>{x.correct}</td><td>{pct(x.n?x.correct/x.n:null)}</td></tr>)}</tbody></table></div>
  <p>Thresholds are nested, not independent. Zero calls means no evidence, not 100% accuracy.</p>
  <h3>Forward model trial</h3><p>{r.pairedBase.n} paired outcomes over {r.pairedDays} sessions. Requires 150 unique verified examples and 5 prior sessions with at least 20 examples per class to train.</p>
- {r.pairedBase.n>0&&<p>Published / trial accuracy {pct(r.pairedBase.accuracy)} / {pct(r.pairedTrial.accuracy)} · Balanced {pct(r.pairedBase.balanced)} / {pct(r.pairedTrial.balanced)} · Brier {r.pairedBase.brier.toFixed(4)} / {r.pairedTrial.brier.toFixed(4)}</p>}
- <p>Trial mixes regularized logistic regression, boosted trees and the published probability. Historical predictions remain unchanged. No automatic promotion.</p></article>
+ {r.pairedBase.n>0&&<p>Incumbent / trial accuracy {pct(r.pairedBase.accuracy)} / {pct(r.pairedTrial.accuracy)} · Balanced {pct(r.pairedBase.balanced)} / {pct(r.pairedTrial.balanced)} · Brier {r.pairedBase.brier.toFixed(4)} / {r.pairedTrial.brier.toFixed(4)}</p>}
+ <p>Trial mixes regularized logistic regression, boosted trees and the published probability. Historical predictions remain unchanged. Only newly issued estimates may use the blend after the 4.6 gate passes.</p></article>
 }

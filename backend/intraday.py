@@ -187,32 +187,38 @@ def update(state,t):
     for r in rows:
         r['news']=[n for n in r['news'] if tags(lookup,n['title'])==[r['symbol']]]
     smart.context(rows,indices)
-    learning=smart.learn(records,rows,str(done.date()))
+    learning=smart.learn(records,rows,str(done.date()),done)
     impact=impact39.compare(records,done)
     for r in rows:impact39.apply(r,lookup,done,impact)
-    import intraday45
-    intraday45.add_trials(records,rows,done)
+    import intraday45,autopilot46
+    policy=autopilot46.intraday(records,done)
+    try:
+        intraday45.add_trials(records,rows,done)
+    except Exception as exc:
+        policy.update(eligible=False,reason='Trial training failed; incumbent retained')
+        print('Trial training failed',type(exc).__name__)
     existing={(r['symbol'],r['asof']):r for r in records if r['day']==str(done.date())}
     for row in rows:
         s,f=row['symbol'],row['forecast']
         if f and (s,f['asof']) in existing:
             row['forecast']=existing[s,f['asof']]
         elif f and (s,f['asof']) not in seen:
+            autopilot46.apply_intraday(f,policy)
             records.append(dict(symbol=s,created=done.isoformat(),**f))
 
     verified=[r for r in records if r.get('actual') and r['call']!='tie']
     signals=[r for r in verified if r.get('signal') in ('up','down')]
     import lab45
     lab45.candidate(records,done)
-    state['view']=dict(audit45=intraday45.report(records,done),paper45=lab45.portfolio(records),impact39=impact,learning=learning,signalCount=len(signals),signalCorrect=sum(r['call']==r['actual'] for r in signals),
+    state['view']=dict(autopilot46=policy,source46=dict(event=os.getenv('GITHUB_EVENT_NAME','Unknown'),run=os.getenv('GITHUB_RUN_ID',''),at=done.isoformat(),attempt=os.getenv('GITHUB_RUN_ATTEMPT','1')),audit45=intraday45.report(records,done),paper45=lab45.portfolio(records),impact39=impact,learning=learning,signalCount=len(signals),signalCorrect=sum(r['call']==r['actual'] for r in signals),
         funds=state.get('funds',{}),at=done.isoformat(),phase=phase(done),indices=indices,rows=rows,
         total=len(records),verified=len(verified),correct=sum(r['actual']==r['call'] for r in verified),
         recent=[{k:r[k] for k in ('symbol','asof','price','call','actual','end_price')} for r in verified[-12:]][::-1])
     print('Intraday',len(records),'recorded',len(verified),'verified',sum(bool(r['forecast']) for r in rows),'current')
 
-def load(api,repo,token):
+def load(api,repo,token,info=None):
     from huggingface_hub import hf_hub_download
-    info=api.dataset_info(repo)
+    info=info or api.dataset_info(repo)
     if not info.private:raise ValueError('Private dataset required')
     state={}
     if any(f.rfilename==FILE for f in info.siblings):

@@ -4,23 +4,26 @@ on:
   push:
     branches: [main]
     paths: ['static-ui/**', 'backend/**', '.github/workflows/dashboard.yml']
-  workflow_run:
-    workflows: ["FinPulse daily learning", "FinPulse morning and intraday"]
-    types: [completed]
-    branches: [main]
+  workflow_call:
+  schedule:
+    # Independent catch-up publishing if a scan/publish job was interrupted.
+    - cron: '8 2,5,11,16 * * 1-5'
+    - cron: '8 3 * * 0,6'
 permissions:
   contents: read
   actions: read
-concurrency: finpulse-dashboard
+concurrency:
+  group: finpulse-dashboard
+  cancel-in-progress: false
 jobs:
   publish:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

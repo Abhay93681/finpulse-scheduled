@@ -3,22 +3,23 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['backend/intraday.py', 'backend/intraday45.py', '.github/workflows/intraday.yml']
+    paths: ['backend/intraday.py', 'backend/intraday45.py', 'backend/autopilot46.py', '.github/workflows/intraday.yml']
   schedule:
-    # UTC. Includes weekend research at 07:00 and 21:00 IST.
-    - cron: '30 1,15 * * *'
-    - cron: '30 2,3 * * 1-5'
-    - cron: '0,50,55 3 * * 1-5'
-    - cron: '0,15,30,45 4-8 * * 1-5'
-    - cron: '0,15,30 9 * * 1-5'
-    - cron: '15 10 * * 1-5'
+    # IST: 08:12, 09:17, 09:42, 09:49, then roughly 30-minute scans.
+    - cron: '42 2 * * 1-5'
+    - cron: '47 3 * * 1-5'
+    - cron: '12,19,47 4 * * 1-5'
+    - cron: '17,47 5-9 * * 1-5'
+    - cron: '7 10 * * 1-5'
+    - cron: '23 2 * * 0,6'
 permissions:
   contents: read
-concurrency:
-  group: finpulse-private-ledger
-  cancel-in-progress: false
+  actions: read
 jobs:
   scan:
+    concurrency:
+      group: finpulse-private-ledger
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:
@@ -31,7 +32,8 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: python -m pip install 'huggingface_hub>=0.27,<2' 'numpy>=1.26,<3' 'pandas>=2,<3' 'yfinance>=0.2.54' 'feedparser>=6,<7' requests 'scikit-learn>=1.5,<2'
-      - run: python backend/intraday.py
+      - name: Run python backend/intraday.py
+        run: python backend/intraday.py
         env:
           NEWS_PRIORITY: ${{ vars.NEWS_PRIORITY }}
           MF_SCHEMES: ${{ vars.MF_SCHEMES }}
@@ -39,3 +41,8 @@ jobs:
           OMP_NUM_THREADS: '1'
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
+  publish:
+    needs: scan
+    if: needs.scan.result == 'success'
+    uses: ./.github/workflows/dashboard.yml
+    secrets: inherit
