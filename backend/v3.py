@@ -301,6 +301,24 @@ def run(day):
         # available for unseen symbols and never retry unavailable rows indefinitely.
         rows=ready+([] if paused else missing[:bulk.left])
         rows.sort(key=lambda r:r['symbol'] not in ('SBIN.NS','TCS.NS','BEL.NS'))
+    from statistics import median
+    market=None
+    if len(dates)>1 and dates[-1]==day:
+        ref=a.clean_bars(cache['^NSEI'],day)
+        if ref.Close.iloc[-2]>0:
+            move=float(ref.Close.iloc[-1]/ref.Close.iloc[-2]-1)
+            if math.isfinite(move):market=move
+    sectors={}
+    if market is not None:
+        with closing(connect()) as db:
+            for sec,s,r in db.execute("""SELECT i.sector,p.symbol,1.0*p.close/q.close-1 FROM prices p
+             JOIN prices q ON q.symbol=p.symbol JOIN fp_index i ON i.symbol=p.symbol
+             WHERE p.session=? AND q.session=? AND q.close>0 AND p.close>0 AND i.sector IS NOT NULL""",(day,dates[-2])):
+                if sec and sec!='Other' and abs(r)<.25:sectors.setdefault(sec,{})[s]=r
+    def context45(row):
+        peers=[r for s,r in sectors.get(row['sector'],{}).items() if s!=row['symbol']]
+        return market,median(peers) if len(peers)>=5 else None
+    fetch.context45=context45
     fetch.defer=lambda s: (paused or time.monotonic()>deadline) and s not in cache and not (bulk and bulk.complete(s))
     print(a.record_adaptive(history=fetch,selection=rows,feed_ok=ok))
     with closing(connect()) as c,c:

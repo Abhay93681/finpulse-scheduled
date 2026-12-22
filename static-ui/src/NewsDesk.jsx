@@ -27,8 +27,10 @@ function fits38(id,title){
  return true
 }
 function tone(t){
+ if(/\b(?:profit|revenue|earnings|pat) (?:rises|jumps|grows|surges|climbs|increases)\b.*\b(?:cuts?|lowers?|slashes?|reduces?) (?:eps|guidance|outlook|estimates?)\b/i.test(t))return 'uncertain'
+ if(/\b(?:cancelled|terminated|rejected|proposed|seeks|plans to|in talks|subject to|denial|unconfirmed)\b/i.test(t)&&/\b(?:signs|signed|bags|wins|secures)\b/i.test(t))return 'uncertain'
  if(/\b(not|denied|denies|likely|could|rumou?r|might|forecast|may|expected)\b/i.test(t))return 'uncertain'
- const pos=/(profit|earnings|revenue) (jumps|rises|climbs|surges|grows)|\b(wins|secures|bags) .{0,40}(order|contract)|raises guidance|credit upgrade/i.test(t)
+ const pos=/(profit|earnings|revenue) (jumps|rises|climbs|surges|grows)|\b(wins|secures|bags|signs|signed) .{0,40}(order|contract)|raises guidance|credit upgrade/i.test(t)
  const neg=/(profit|earnings|revenue) (falls|drops|slumps|declines)|net loss|cuts guidance|regulatory penalty|loses contract|credit downgrade/i.test(t)
  return pos===neg?'uncertain':pos?'positive':'negative'
 }

@@ -18,6 +18,7 @@ def import_cache(c,state,at):
 
 def event(title):
     t=key(title)
+    if re.search(r'\b(?:profit|revenue|earnings|pat) (?:rises|jumps|grows|surges|climbs|increases)\b.*\b(?:cuts?|lowers?|slashes?|reduces?) (?:eps|guidance|outlook|estimates?)\b',t):return 'mixed',0
     if re.search(r'\b(no|never|fails?|failed|unlikely|denied|fake|denial|if|unverified|reportedly|would|might|eyes|seeks|proposed|without|rumou?rs?|might|not|may|could|denies|expected|likely|considering|plans to|reportedly|target price|preview|forecast|estimates?|unconfirmed|no evidence)\b',t) or '?' in title:return 'uncertain',0
     t=re.sub(r'\b(profit|earnings|pat) (?:has |is )?(?:increased|jumped|rose|surged|grew|jump|rise|growth|surge|soars|soared)\b',r'\1 rises',t)
     t=re.sub(r'\b(profit|earnings|pat) (?:has |is )?(?:declined|fell|fall|drop|dropped|slumped|plunged|slides|slumps|plunges|decline)\b',r'\1 falls',t)

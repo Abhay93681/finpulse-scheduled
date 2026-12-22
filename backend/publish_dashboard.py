@@ -10,6 +10,8 @@ def export(folder,session=None):
     with closing(core.connect()) as c:
         import schedule43,feedback43,forward44
         research=v3.snapshot(c,state)
+        import lab45
+        research['lab45']=dict(**lab45.dashboard(state),**lab45.report(lab45.load(c,a.clock())))
         research['forward44']=forward44.report(c,a.clock())
         research['schedule43']=schedule43.status()
         research['paper43']=feedback43.paper(c,a.clock())

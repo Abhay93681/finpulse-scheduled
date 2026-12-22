@@ -174,6 +174,8 @@ def update(state,t):
     rows=[]
     seen={(r['symbol'],r['asof']) for r in records}
     for s,news,ok,groups in results:
+        import lab45
+        lab45.mark_entry(records,s,groups,done)
         settle(records,s,groups,done)
         f=forecast(groups,done)
         rows.append(dict(symbol=s,name=NAMES[s],sector=smart.SECTOR.get(s,'Other'),news=news,feed=ok,
@@ -188,6 +190,8 @@ def update(state,t):
     learning=smart.learn(records,rows,str(done.date()))
     impact=impact39.compare(records,done)
     for r in rows:impact39.apply(r,lookup,done,impact)
+    import intraday45
+    intraday45.add_trials(records,rows,done)
     existing={(r['symbol'],r['asof']):r for r in records if r['day']==str(done.date())}
     for row in rows:
         s,f=row['symbol'],row['forecast']
@@ -198,7 +202,9 @@ def update(state,t):
 
     verified=[r for r in records if r.get('actual') and r['call']!='tie']
     signals=[r for r in verified if r.get('signal') in ('up','down')]
-    state['view']=dict(impact39=impact,learning=learning,signalCount=len(signals),signalCorrect=sum(r['call']==r['actual'] for r in signals),
+    import lab45
+    lab45.candidate(records,done)
+    state['view']=dict(audit45=intraday45.report(records,done),paper45=lab45.portfolio(records),impact39=impact,learning=learning,signalCount=len(signals),signalCorrect=sum(r['call']==r['actual'] for r in signals),
         funds=state.get('funds',{}),at=done.isoformat(),phase=phase(done),indices=indices,rows=rows,
         total=len(records),verified=len(verified),correct=sum(r['actual']==r['call'] for r in verified),
         recent=[{k:r[k] for k in ('symbol','asof','price','call','actual','end_price')} for r in verified[-12:]][::-1])

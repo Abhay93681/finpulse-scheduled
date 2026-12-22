@@ -246,7 +246,11 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
     import news33
     import news36
     with closing(connect()) as db:
-        import feedback43,forward44
+        import feedback43,forward44,lab45
+        models45=None
+        if report['enabled']:
+            try:models45=lab45.train(lab45.load(db,start))
+            except Exception as err:log.warning('Trial models unavailable %s',type(err).__name__)
         w44=forward44.report(db,start)['weights'] if report['enabled'] else None
         offsets,_=feedback43.state(db,start) if report['enabled'] else ({},None)
         comparison=news33.table(db,start)
@@ -303,6 +307,11 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
                     model+='+cal41'
             # Never overwrite a published probability with this unvalidated experiment.
             trial43=feedback43.predict(offsets,chosen,event.get('strength',0))
+            if report['enabled']:
+                try:
+                    context=getattr(history,'context45',lambda row:(None,None))(row)
+                    headlines['lab45']=lab45.freeze(x,d,context,event,models45,chosen)
+                except Exception as err:log.warning('Trial unavailable %s %s',symbol,type(err).__name__)
             if w44:
                 headlines['forward44']=forward44.freeze(d,chosen,trial43,event,w44)
             if trial43:headlines['online43']=trial43

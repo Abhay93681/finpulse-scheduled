@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['backend/forward44.py', 'backend/research40.py', '.github/workflows/learning.yml']
+    paths: ['backend/lab45.py', 'backend/forward44.py', 'backend/research40.py', '.github/workflows/learning.yml']
   schedule:
     # IST 16:17, 18:17; gap checks 19:29, 21:41 and 22:46
     - cron: '47 10,12 * * 1-5'
@@ -98,6 +98,7 @@ jobs:
         run: python -m unittest discover -s tests
         env:
           OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
       - if: steps.recovery.outputs.saved != 'yes'
         name: Verify intraday calls after close
         continue-on-error: true
@@ -121,3 +122,4 @@ jobs:
           FP_BROAD: '1'
           AUTO_LEARNING: 'true'
           OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'

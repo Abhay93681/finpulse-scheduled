@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['backend/intraday.py', '.github/workflows/intraday.yml']
+    paths: ['backend/intraday.py', 'backend/intraday45.py', '.github/workflows/intraday.yml']
   schedule:
     # UTC. Includes weekend research at 07:00 and 21:00 IST.
     - cron: '30 1,15 * * *'
@@ -36,5 +36,6 @@ jobs:
           NEWS_PRIORITY: ${{ vars.NEWS_PRIORITY }}
           MF_SCHEMES: ${{ vars.MF_SCHEMES }}
           OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
           HF_DATASET: ${{ secrets.HF_DATASET }}
           FP_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
