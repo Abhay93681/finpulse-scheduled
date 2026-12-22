@@ -12,6 +12,8 @@ def export(folder,session=None):
         research=v3.snapshot(c,state)
         import lab45,autopilot46
         research['lab45']=dict(**lab45.dashboard(state),**lab45.report(lab45.load(c,a.clock())))
+        import intelligence47
+        research['int47']=intelligence47.snapshot(c,a.stamp(a.clock()),state['anchor'])
         research['autopilot46']=autopilot46.daily(lab45.load(c,a.clock()))
         research['forward44']=forward44.report(c,a.clock())
         research['schedule43']=schedule43.status()
@@ -76,7 +78,7 @@ if __name__=='__main__':
         import time
         for attempt in range(3):
             try:
-                client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 4.6 dashboard')
+                client.upload_folder(repo_id=SPACE,repo_type='space',folder_path=str(folder),commit_message='Update FinPulse 4.7 dashboard')
                 break
             except Exception as exc:
                 code=getattr(getattr(exc,'response',None),'status_code',None)

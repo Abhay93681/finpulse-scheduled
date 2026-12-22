@@ -171,13 +171,18 @@ def update(state,t):
     from news33 import relevant
     results=[(s,[n for n in cache.get(s,{}).get('news',[]) if relevant(s,n['title']) and 0<=(done-dt.datetime.fromisoformat(n['at'])).total_seconds()<=172800],
               cache.get(s,{}).get('ok',False),groups) for s,_,_,groups in results]
+    import ten47
     rows=[]
     seen={(r['symbol'],r['asof']) for r in records}
     for s,news,ok,groups in results:
         import lab45
         lab45.mark_entry(records,s,groups,done)
         settle(records,s,groups,done)
+        ten47.settle(records,s,groups,done)
         f=forecast(groups,done)
+        trial=ten47.forecast(groups,done,f)
+        if trial and not any(r['symbol']==s and r['day']==str(done.date()) and r.get('ten47') for r in records):
+            f['ten47']=trial
         rows.append(dict(symbol=s,name=NAMES[s],sector=smart.SECTOR.get(s,'Other'),news=news,feed=ok,
                          checked=cache.get(s,{}).get('checked'),forecast=f,
                          reason=missing(groups,done) if not f and phase(done)=="Intraday" else None))
@@ -203,14 +208,21 @@ def update(state,t):
         if f and (s,f['asof']) in existing:
             row['forecast']=existing[s,f['asof']]
         elif f and (s,f['asof']) not in seen:
+            issued=clock()
+            if issued.date()!=done.date() or issued>=dt.datetime.fromisoformat(f['expires']) or phase(issued)!='Intraday':
+                row['forecast']=None
+                row['reason']='Forecast expired during calculation'
+                continue
+            if f.get('ten47') and issued>=ten47.target(f['day']):f.pop('ten47')
             autopilot46.apply_intraday(f,policy)
-            records.append(dict(symbol=s,created=done.isoformat(),**f))
+            records.append(dict(symbol=s,created=issued.isoformat(),**f))
+            lab45.candidate(records,issued)
+    done=clock()
 
     verified=[r for r in records if r.get('actual') and r['call']!='tie']
     signals=[r for r in verified if r.get('signal') in ('up','down')]
     import lab45
-    lab45.candidate(records,done)
-    state['view']=dict(autopilot46=policy,source46=dict(event=os.getenv('GITHUB_EVENT_NAME','Unknown'),run=os.getenv('GITHUB_RUN_ID',''),at=done.isoformat(),attempt=os.getenv('GITHUB_RUN_ATTEMPT','1')),audit45=intraday45.report(records,done),paper45=lab45.portfolio(records),impact39=impact,learning=learning,signalCount=len(signals),signalCorrect=sum(r['call']==r['actual'] for r in signals),
+    state['view']=dict(ten47=ten47.report(records,done),autopilot46=policy,source46=dict(event=os.getenv('GITHUB_EVENT_NAME','Unknown'),run=os.getenv('GITHUB_RUN_ID',''),at=done.isoformat(),attempt=os.getenv('GITHUB_RUN_ATTEMPT','1')),audit45=intraday45.report(records,done),paper45=lab45.portfolio(records),impact39=impact,learning=learning,signalCount=len(signals),signalCorrect=sum(r['call']==r['actual'] for r in signals),
         funds=state.get('funds',{}),at=done.isoformat(),phase=phase(done),indices=indices,rows=rows,
         total=len(records),verified=len(verified),correct=sum(r['actual']==r['call'] for r in verified),
         recent=[{k:r[k] for k in ('symbol','asof','price','call','actual','end_price')} for r in verified[-12:]][::-1])

@@ -1,3 +1,4 @@
+import Intelligence47 from './Intelligence47'
 import Autopilot46 from './Autopilot46'
 import Intraday45 from './Intraday45'
 import Lab45 from './Lab45'
@@ -164,13 +165,15 @@ function App(){
  function go(n){P(n);O(false);window.scrollTo(0,0)}
  return <div className={'shell '+(collapsed?'collapsed ':'')+(open?'open':'')}>
  {open&&<button aria-label="Close menu" className="scrim" onClick={()=>O(false)}/>}
- <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>4.6</em></span></div>
+ <aside><div className="brand"><i><Activity/></i><span>FinPulse <em>4.7</em></span></div>
  <nav>{nav.map((n,i)=>{const Icon=icons[i];return <React.Fragment key={n}>{[0,4,7].includes(i)&&<small>{i===0?'Workspace':i===4?'Research':'Tools'}</small>}<button title={n} aria-label={n} aria-current={page===n?'page':undefined} onClick={()=>go(n)}><Icon/><span>{n}</span></button></React.Fragment>})}</nav>
  <button className="worker" onClick={()=>go('System')} title="Worker status"><i className={s?.worker_online&&!error?'online':''}/><span>{error?'API unavailable':!s?'Connecting…':'Scheduled runs'}</span></button></aside>
  <main><header><button className="desktop" aria-label="Toggle sidebar" onClick={()=>C(!collapsed)}><PanelLeft/></button><button className="mobile" aria-label="Open navigation" onClick={()=>O(true)}><Menu/></button><h1>{page}</h1><Refresh/><button aria-label="Switch theme" onClick={()=>T(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button></header><p>Last daily job · {s?.jobs?.[0]?.finished?new Date(s.jobs[0].finished).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Loading…'}</p>
  {(error||de||ae)&&<p role="alert">Data connection failed. Check the API and refresh. Saved values may be stale.</p>}
  {['Overview','Predictions','Intraday','AI Assistant','Stock research','Learning lab'].includes(page)&&<Forward44 data={d?.research?.forward44} full={page==='Learning lab'}/>}
  {['Overview','Learning lab','System'].includes(page)&&<Autopilot46 d={d} system={page==='System'}/>}
+ {['Learning lab','Predictions'].includes(page)&&<Intelligence47 d={d}/>}
+ {page==='Intraday'&&<Intelligence47 d={d} intraday/>}
  {['Overview','Learning lab'].includes(page)&&<Lab45 d={d} full={page==='Learning lab'}/>}
  {['Intraday','Learning lab'].includes(page)&&<Intraday45 view={d?.session}/>}
  {page==='Intraday'&&<Session view={d?.session}/>}

@@ -267,6 +267,23 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
         event_report=news36.report(db,start)
         import model41
         calibration=model41.report(db,start,fit=report['enabled'])
+    import intelligence47
+    model47=None; gates47={}
+    calendar47=getattr(history,'calendar47',[])
+    if calendar47:
+        try:
+            with closing(connect()) as db,db:
+                data47,count47=intelligence47.load(db,anchor,stamp(start))
+                gates47=intelligence47.paired(db,stamp(start))
+            if report['enabled']:
+                model47,review47=intelligence47.train(data47)
+            else:
+                review47=dict(reason='Automatic learning disabled',ready=False)
+            review47.update(symbols=count47,at=stamp(start))
+            with closing(connect()) as db,db:
+                db.execute('INSERT OR REPLACE INTO fp_review47 VALUES(?,?)',(anchor,json.dumps(review47,allow_nan=False)))
+        except Exception as err:
+            log.warning('Historical challenger unavailable %s; incumbent retained',type(err).__name__)
     news=news_index(start)
     from collections import defaultdict
     by_symbol=defaultdict(list)
@@ -333,6 +350,17 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
                     chosen=selected
                     model+=' + validated ensemble 46'
                     item['promoted46']=True
+            samples47=[]
+            if calendar47 and selection is not None:
+                try:
+                    samples47,x47,risk47=intelligence47.features(d,calendar47)
+                    review,selected47=intelligence47.freeze(chosen,model47,x47,risk47,event,gates47,report['enabled'])
+                    headlines['int47']=review
+                    if selected47 is not chosen:
+                        chosen=selected47
+                        model+=' + validated 47'
+                except Exception as err:
+                    log.warning('47 experiment skipped %s %s',symbol,type(err).__name__)
             created=get_time()
             if created.astimezone(IST).date()!=local.date():break
             with closing(connect()) as c,c:
@@ -341,6 +369,11 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
                      json.dumps(x),json.dumps(price),json.dumps(shadow) if shadow else None,
                      json.dumps(chosen),model,report['training_rows'] if learner is not None else 0,json.dumps(headlines))).rowcount
                 if inserted and selection is not None:v3.save(c,symbol,anchor,stamp(created),d,extra)
+                if inserted and samples47:
+                    try:
+                        intelligence47.init(c)
+                        intelligence47.save(c,symbol,anchor,stamp(created),samples47)
+                    except Exception as err:log.warning('Historical cache skipped %s %s',symbol,type(err).__name__)
                 saved+=inserted
             attempt('record',symbol,anchor,'recorded','',created)
         except Exception as exc:

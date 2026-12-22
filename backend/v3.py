@@ -319,6 +319,7 @@ def run(day):
         peers=[r for s,r in sectors.get(row['sector'],{}).items() if s!=row['symbol']]
         return market,median(peers) if len(peers)>=5 else None
     fetch.context45=context45
+    fetch.calendar47=dates if dates and dates[-1]==day else []
     fetch.defer=lambda s: (paused or time.monotonic()>deadline) and s not in cache and not (bulk and bulk.complete(s))
     print(a.record_adaptive(history=fetch,selection=rows,feed_ok=ok))
     with closing(connect()) as c,c:
