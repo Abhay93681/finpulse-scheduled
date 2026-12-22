@@ -30,5 +30,10 @@ if __name__=='__main__':
         if restore(source,optional=True,revision=info.sha):
             with closing(sqlite3.connect(source)) as c:
                 skip,msg=check(c,day,os.getenv('FP_SLOT')=='11 16 * * 1-5')
+                # quality48 is stdlib-only at import, so recovery needs no ML dependencies.
+                from quality48 import review_needed
+                if skip and review_needed(c,day):
+                    skip=False
+                    msg+='; historical learning review missing'
     print(msg, 'Already completed; skipping extra scan' if skip else 'Retrying daily work')
     with open(os.environ['GITHUB_OUTPUT'],'a') as out:print('skip='+str(skip).lower(),file=out)

@@ -257,8 +257,17 @@ def run(day):
                 if not d.empty:
                     with closing(connect()) as c,c:settle(c,group,dates,d)
             except Exception as e:print('Long check deferred',s,type(e).__name__)
+    import quality48
+    if dates and dates[-1]==day:
+        with closing(connect()) as db,db:
+            warmed=quality48.warm(db,day,dates,cache,bulk)
+        print('Historical caches warmed from fetched histories:',warmed)
     if not rows:
-        print('No new symbols. Verifications still processed.')
+        if dates and dates[-1]==day:
+            with closing(connect()) as db,db:
+                _,_,review=quality48.prepare(db,day,a.clock(),os.getenv('AUTO_LEARNING','true').lower()=='true')
+            print('Historical review:',review.get('reason'))
+        print('No new symbols. Verifications and learning review processed.')
         return
     # Include names with timely headlines in the fallback budget, after core names.
     import news33

@@ -272,16 +272,9 @@ def record_adaptive(history=source_history, get_time=clock, batch=None,selection
     calendar47=getattr(history,'calendar47',[])
     if calendar47:
         try:
+            import quality48
             with closing(connect()) as db,db:
-                data47,count47=intelligence47.load(db,anchor,stamp(start))
-                gates47=intelligence47.paired(db,stamp(start))
-            if report['enabled']:
-                model47,review47=intelligence47.train(data47)
-            else:
-                review47=dict(reason='Automatic learning disabled',ready=False)
-            review47.update(symbols=count47,at=stamp(start))
-            with closing(connect()) as db,db:
-                db.execute('INSERT OR REPLACE INTO fp_review47 VALUES(?,?)',(anchor,json.dumps(review47,allow_nan=False)))
+                model47,gates47,review47=quality48.prepare(db,anchor,start,report['enabled'])
         except Exception as err:
             log.warning('Historical challenger unavailable %s; incumbent retained',type(err).__name__)
     news=news_index(start)

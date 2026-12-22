@@ -14,6 +14,8 @@ def export(folder,session=None):
         research['lab45']=dict(**lab45.dashboard(state),**lab45.report(lab45.load(c,a.clock())))
         import intelligence47
         research['int47']=intelligence47.snapshot(c,a.stamp(a.clock()),state['anchor'])
+        import quality48
+        research['quality48']=quality48.snapshot(c,a.clock())
         research['autopilot46']=autopilot46.daily(lab45.load(c,a.clock()))
         research['forward44']=forward44.report(c,a.clock())
         research['schedule43']=schedule43.status()
